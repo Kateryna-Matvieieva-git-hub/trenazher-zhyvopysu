@@ -1,0 +1,396 @@
+{
+// ---------- дані ----------
+// Дисципліна = SUBJ + файл c-<id>.js з window.LESSONS[id] (масив уроків рівнів 1–3).
+// Нові задачі дописуй у кінець px уроку, щоб не збити прогрес уже розв’язаних.
+const SUBJ=[
+ {id:'val',name:'Тон',c:'#4a5262',ic:'val',d:'Бачити світле й темне окремо від кольору'},
+ {id:'col',name:'Колір і змішування',c:'#cf3b26',ic:'col',d:'Тон кольору, насиченість, пігменти, гармонії'},
+ {id:'lig',name:'Світло і тінь',c:'#b9780f',ic:'lig',d:'Як світло лягає на форму, тіні, рефлекси'},
+ {id:'frm',name:'Форма і перспектива',c:'#8e4423',ic:'frm',d:'Прості форми, точки сходу, повітря'},
+ {id:'edg',name:'Краї і фокус',c:'#0f7f7a',ic:'edg',d:'Жорсткі, м’які й загублені краї'},
+ {id:'cmp',name:'Композиція',c:'#2b3fa0',ic:'cmp',d:'Маси, рух погляду, баланс, ескізи'},
+ {id:'mrk',name:'Матеріали і мазок',c:'#9c2862',ic:'mrk',d:'Прозоре й криюче, шари, фактура, виправлення'},
+ {id:'mst',name:'Етюди й копії майстрів',c:'#2f7a4f',ic:'mst',d:'Аналіз картин, етюд з натури, власна робота'}
+];
+const LVN={1:'Основи',2:'Практика',3:'Майстерність'};
+const KEY='paint-trainer:v1'+(window.__uid?':'+window.__uid:''),STEPS=[1,3,7,16,35],LPASS=75,N=10;
+const MED=window.MEDIA,MB=id=>MED.find(m=>m.id===id)||MED[0];
+const LES=window.LESSONS||{};
+const Q={},ALL=[],LS={},LBY={},QL={};
+const TN={mc:'вибір',ms:'кілька відповідей',val:'тон',ord:'порядок',spot:'знайди на схемі',bkt:'сортування',pick:'підбери колір',place:'постав на схемі'};
+for(const sb of SUBJ){const arr=LES[sb.id]||[];LBY[sb.id]=arr.map((L0,idx)=>{
+ const L=Object.assign({},L0,{s:sb.id,idx});L.ids=[];
+ (L0.px||[]).forEach((q,i)=>{const id=sb.id+'-'+L.id+'-p'+(i+1);const o=Object.assign({},q,{id,s:sb.id,l:L.l,lid:L.id});Q[id]=o;ALL.push(o);L.ids.push(id);QL[id]=L.id});
+ const cards=(L0.learn||[]).slice();if(L0.ref){const at=cards.findIndex(c=>c.k==='guide');cards.splice(at<0?cards.length:at,0,{k:'ref'})}
+ L.cards=cards.map((c,i)=>{const id=sb.id+'-'+L.id+'-c'+(i+1);const o=Object.assign({},c,{id,s:sb.id,l:L.l,lid:L.id,learn:1});Q[id]=o;return id});
+ LS[L.id]=L;return L})}
+const SB=s=>SUBJ.find(x=>x.id===s);
+// загальний план: рівень 1 усіх дисциплін, тоді рівень 2, тоді 3
+const PLAN=[];for(const l of[1,2,3])for(const sb of SUBJ)for(const L of LBY[sb.id])if(L.l===l)PLAN.push(L);
+
+// ---------- іконки ----------
+const sv=(p,o)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+((o&&o.w)||2.3)+'" stroke-linecap="round" stroke-linejoin="round">'+p+'</svg>';
+const I={
+flame:'<svg viewBox="0 0 24 24" fill="#ff7a1a"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3-1-3 0-7 1-9.5z"/></svg>',
+drop:'<svg viewBox="0 0 24 24" fill="#3a7bd5"><path d="M12 2.5c3.5 4.6 6.5 8.3 6.5 12a6.5 6.5 0 0 1-13 0c0-3.7 3-7.4 6.5-12z"/></svg>',
+lock:sv('<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
+check:sv('<path d="m5 12.5 4.5 4.5L19 7.5"/>',{w:3.2}),
+cross:sv('<path d="M6 6l12 12M18 6 6 18"/>',{w:2.8}),
+back:sv('<path d="M15 5l-7 7 7 7"/>',{w:2.6}),
+home:sv('<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>'),
+map:sv('<path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z"/><path d="M9 4v13.5M15 6.5V20"/>'),
+stats:sv('<path d="M5 20V12M12 20V5M19 20v-5"/>',{w:2.6}),
+log:sv('<rect x="4.5" y="3.5" width="15" height="17" rx="2.5"/><path d="M8.5 8.5h7M8.5 12.5h7M8.5 16.5h4"/>'),
+mix:'<svg viewBox="0 0 24 24" fill="none" stroke="#2b3fa0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3.5c4 0 6 10 10 10H21M3 17h3.5c1.6 0 2.8-1.5 3.8-3.4M13.7 10.4C14.7 8.5 15.9 7 17.5 7H21M18 4l3 3-3 3M18 14l3 3-3 3"/></svg>',
+rep:'<svg viewBox="0 0 24 24" fill="none" stroke="#178a4c" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5"/></svg>',
+hard:'<svg viewBox="0 0 24 24" fill="none" stroke="#d23a2a" stroke-width="2.4"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="#d23a2a"/></svg>',
+brush:'<svg viewBox="0 0 24 24" fill="none" stroke="#9c2862" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5 19.5 9.5 11 18l-5-5z"/><path d="M6 13c-2 .5-3 2-3 4.5 0 1.2-.5 2-1 2.5 3 0 6-1 6.5-4"/></svg>',
+val:sv('<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M9 7v10M15 7v10"/>'),
+col:sv('<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v8.5l7.4 4.2M12 12l-7.4 4.2"/>'),
+lig:sv('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3 7 7M17 17l1.7 1.7M5.3 18.7 7 17M17 7l1.7-1.7"/>'),
+frm:sv('<path d="M12 3 20 7.5v9L12 21 4 16.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/>'),
+edg:sv('<path d="M4 4h7v16H4z"/><path d="M15 4h1.5M15 8h3M15 12h5M15 16h3M15 20h1.5"/>'),
+cmp:sv('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16M3 9.3h18M3 14.7h18"/>',{w:1.8}),
+mrk:sv('<path d="M14.5 4.5 19.5 9.5 11 18l-5-5z"/><path d="M6 13c-2 .5-3 2-3 4.5 0 1.2-.5 2-1 2.5 3 0 6-1 6.5-4"/>'),
+mst:sv('<rect x="3.5" y="4" width="17" height="13" rx="1.5"/><path d="M3.5 14l4.5-4 4 3.5 3-2.5 5 4M8 21h8M12 17v4"/>'),
+skip:sv('<path d="M5 5l8 7-8 7M15 5v14"/>')
+};
+
+// ---------- стан ----------
+const blank=()=>({v:1,q:{},xp:{},days:[],log:[],upd:0,lp:{},lpx:{},lt:{},sk:{},med:'wc',px:{},last:'val'});
+let S=blank();
+try{const t=JSON.parse(localStorage.getItem(KEY));if(t&&t.v===1)S=Object.assign(blank(),t)}catch(e){}
+let view='home',subj='val',sess=null,sheet=null,sync='local',pendingRemote=null,exMed=null;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const now=()=>Date.now();
+const fmt=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const st=id=>S.q[id]||{r:0,w:0,last:-1,st:0,due:0};
+const plural=(n,a,b,c)=>{const m=n%10,h=n%100;return m===1&&h!==11?a:m>=2&&m<=4&&(h<12||h>14)?b:c};
+// **жирний**, абзаци, списки з "- "
+const inl=t=>esc(t).replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>');
+const rich=t=>String(t).split(/\n\n+/).map(b=>{const ls=b.split('\n');if(ls.every(l=>/^- /.test(l)))return '<ul>'+ls.map(l=>'<li>'+inl(l.slice(2))+'</li>').join('')+'</ul>';return '<p>'+ls.map(inl).join('<br>')+'</p>'}).join('');
+const fig=s=>s?'<div class="fig">'+s+'</div>':'';
+const lpct=L=>L.ids.length?Math.round(100*L.ids.filter(id=>st(id).last===1).length/L.ids.length):0;
+const lpassed=L=>!!S.lp[L.id]||lpct(L)>=LPASS;
+const lskip=L=>!!S.sk[L.id]&&!lpassed(L);
+const lclear=L=>lpassed(L)||lskip(L);
+function stickPasses(){let ch=false;for(const id in LS){if(!S.lp[id]&&lpct(LS[id])>=LPASS){S.lp[id]=1;ch=true}}return ch}
+const lstarted=L=>L.ids.some(id=>S.q[id])||!!S.lt[L.id];
+const lopen=L=>{if(lclear(L)||lstarted(L))return true;const p=LBY[L.s][L.idx-1];return !p||lclear(p)};
+const nextIn=s=>LBY[s].find(L=>lopen(L)&&!lclear(L))||null;
+const nextPlan=()=>PLAN.find(L=>lopen(L)&&!lclear(L))||null;
+const isDue=id=>{const x=S.q[id];return !!x&&x.st>0&&x.due<=now()};
+const qopen=q=>{const L=LS[q.lid];return !!L&&!lskip(L)&&lstarted(L)};
+const dueList=()=>ALL.filter(q=>qopen(q)&&isDue(q.id));
+const lstat=L=>{let r=0,w=0;for(const id of L.ids){const x=st(id);r+=x.r;w+=x.w}return{r,w}};
+const isHardL=L=>{const t=lstat(L);return t.r+t.w>=3&&t.r/(t.r+t.w)<.7};
+const hardLessons=()=>Object.values(LS).filter(L=>!lskip(L)&&isHardL(L));
+const xpAll=()=>Object.values(S.xp).reduce((a,b)=>a+b,0);
+const acc=s=>{let r=0,w=0;for(const q of ALL)if(!s||q.s===s){const x=st(q.id);r+=x.r;w+=x.w}return r+w?Math.round(100*r/(r+w)):null};
+const streak=()=>{const set=new Set(S.days),d=new Date();if(!set.has(fmt(d)))d.setDate(d.getDate()-1);let n=0;while(set.has(fmt(d))){n++;d.setDate(d.getDate()-1)}return n};
+const passedCount=s=>LBY[s].filter(lpassed).length;
+
+// ---------- збереження ----------
+let ref=null,writing=false,again=false;
+const SBX=window.__sb,UID=window.__uid;
+function local(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function save(){S.upd=now();local();push()}
+async function push(){if(!ref)return;if(writing){again=true;return}writing=true;
+ try{await ref.set(JSON.parse(JSON.stringify(S)));sync='ok'}catch(e){sync='err'}
+ writing=false;paintSync();if(again){again=false;push()}}
+function applyRemote(r){if(r&&r.v===1&&(r.upd||0)>(S.upd||0)){const n=Object.assign(blank(),JSON.parse(JSON.stringify(r)));
+ if(view==='sess')pendingRemote=n;else{S=n;if(stickPasses())save();else local();render()}return true}return false}
+async function pull(first){if(!ref)return;try{const r=await ref.get();sync='ok';
+ if(!applyRemote(r)&&first&&(S.upd||0)>((r&&r.upd)||0))push()}catch(e){sync='err'}paintSync()}
+async function connect(){
+ if(!SBX||!UID){sync='local';paintSync();return}
+ ref={get:async()=>{const {data,error}=await SBX.from('progress').select('data').eq('user_id',UID).maybeSingle();if(error)throw error;return data?data.data:null},
+  set:async d=>{const {error}=await SBX.from('progress').upsert({user_id:UID,data:d,updated_at:new Date().toISOString()});if(error)throw error}};
+ const tm=setTimeout(()=>{if(sync!=='ok'){sync='slow';paintSync()}},10000);
+ await pull(true);clearTimeout(tm);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pull(false)})}
+function syncText(){return{ok:'Прогрес зберігається у твоєму акаунті й доступний на всіх пристроях.',local:'Прогрес зберігається лише в цьому браузері.',slow:'Поки не вдається з’єднатися зі сховищем, тож прогрес збережено на цьому пристрої.',err:'Сховище зараз недоступне, тож прогрес збережено на цьому пристрої.'}[sync]}
+function paintSync(){const e=document.getElementById('sync');if(e)e.textContent=syncText()}
+
+// ---------- вибір задач ----------
+const ageH=q=>{const x=S.q[q.id];return x?(now()-(x.at||0))/36e5:1e9};
+function rank(pool){const hard=new Set(hardLessons().map(L=>L.id));
+ return pool.map(q=>{const x=S.q[q.id];let v=Math.random()*10;
+  if(!x)v+=60;else if(isDue(q.id))v+=100;else{v+=Math.min(ageH(q),96)/96*30;if(x.last===0)v+=10;if(ageH(q)<12)v-=80}
+  if(hard.has(q.lid))v+=15;return{q,v}}).sort((a,b)=>b.v-a.v).map(o=>o.q)}
+const pick=(pool,n)=>rank(pool).slice(0,n);
+const item=(id,extra)=>Object.assign({k:Q[id].learn?'card':'q',id},extra||{});
+
+function startLesson(lid,mode){
+ const L=LS[lid];const list=[];
+ if(mode!=='practice'&&mode!=='ex')L.cards.forEach(id=>list.push(item(id)));
+ if(mode!=='theory'&&mode!=='ex'){
+  let tasks;if(lpassed(L))tasks=shuffle(L.ids).slice(0,6);else{const un=L.ids.filter(id=>st(id).last!==1);tasks=L.ids.some(id=>S.q[id])?(un.length>=3?un:un.concat(shuffle(L.ids.filter(id=>!un.includes(id))).slice(0,3-un.length))):L.ids.slice()}
+  tasks.forEach(id=>list.push(item(id)));
+  const earlier=ALL.filter(q=>q.lid!==lid&&qopen(q)&&(q.s===L.s?LS[q.lid].idx<L.idx:lpassed(LS[q.lid])));
+  pick(earlier,2).forEach(q=>list.push(item(q.id,{rev:1})))}
+ if(mode!=='theory'&&L.ex)list.push({k:'ex',lid});
+ begin({mode:mode==='ex'?'ex':'lesson',s:L.s,lid,title:L.t},list)}
+function startMode(mode,s){
+ let pool,list,title;
+ if(mode==='mix'){pool=ALL.filter(qopen);title='Змішане тренування'}
+ else if(mode==='due'){pool=dueList();title='Повторення'}
+ else if(mode==='hard'){const hs=new Set(hardLessons().map(L=>L.id));pool=ALL.filter(q=>hs.has(q.lid));title='Важкі теми'}
+ else{pool=ALL.filter(q=>q.s===s&&qopen(q));title='Тренування: '+SB(s).name}
+ list=pick(pool,mode==='due'?12:N).map(q=>item(q.id));
+ if(!list.length){sheet={k:'msg',t:mode==='due'?'Сьогодні повторювати нічого':mode==='hard'?'Важких тем поки немає':'Поки немає задач',d:mode==='due'?'Задачі повертаються сюди за розкладом: через 1, 3, 7, 16 і 35 днів після відповіді, а помилки — наступного дня.':mode==='hard'?'Тема стає важкою, коли точність у ній нижче 70% після трьох відповідей.':'Задачі сюди потрапляють з уроків, які ти вже почала. Пройди урок, і тренування наповниться.'};render();return}
+ begin({mode,s,title},list)}
+function begin(meta,list){sess=Object.assign({list,i:0,ok:0,n:0,xp:0,wrong:[],retry:false,u:null,fb:null,t0:now(),passBefore:meta.lid?lpassed(LS[meta.lid]):false,exDone:false},meta);
+ if(meta.lid){S.last=meta.s}fresh();view='sess';render();window.scrollTo(0,0)}
+function fresh(){const it=sess.list[sess.i];sess.fb=null;sess.u=null;if(!it)return;const q=Q[it.id];
+ if(it.k==='ex'){exMed=null;return}
+ if(!q)return;
+ if(q.t==='ord')sess.u=[];else if(q.t==='ms')sess.u=[];else if(q.t==='bkt')sess.u={};else if(q.t==='pick')sess.u=q.start?G.toHsl(q.start):[30,30,50];
+ sess.perm=q.t==='mc'||q.t==='ms'?(q.keep?q.o.map((_,i)=>i):shuffle(q.o.map((_,i)=>i))):null;
+ if(q.t==='ord')sess.order=shuffle(q.items.map((_,i)=>i));
+ if(q.t==='bkt')sess.order=shuffle(q.items.map((_,i)=>i))}
+
+// ---------- перевірка ----------
+const valA=q=>q.a!=null?q.a:G.step(q.c);
+function ordAnswer(q){if(q.a)return q.a;const idx=q.items.map((_,i)=>i);const L=i=>G.Lstar(q.items[i].c);return idx.sort((a,b)=>q.by==='light'?L(b)-L(a):L(a)-L(b))}
+function grade(q,u){
+ if(u==null)return false;
+ switch(q.t){
+ case 'mc':return u===q.a;
+ case 'ms':{const a=q.a.slice().sort().join(),b=u.slice().sort().join();return a===b}
+ case 'val':return Math.abs(u-valA(q))<=(q.tol==null?1:q.tol);
+ case 'ord':return ordAnswer(q).join()===u.join();
+ case 'spot':return(Array.isArray(q.a)?q.a:[q.a]).map(String).includes(String(u));
+ case 'bkt':return q.items.every((it,i)=>u[i]===it[1]);
+ case 'pick':return G.dE(G.hsl(u[0],u[1],u[2]),q.target)<=(q.tol||12);
+ case 'place':return!!u&&q.zones.some(z=>u[0]>=z[0]&&u[0]<=z[0]+z[2]&&u[1]>=z[1]&&u[1]<=z[1]+z[3]);
+ }return false}
+function ready(q,u){if(!q)return true;switch(q.t){case 'mc':case 'val':case 'spot':return u!=null;case 'ms':return u.length>0;case 'ord':return u.length===q.items.length;case 'bkt':return q.items.every((_,i)=>u[i]!=null);case 'place':return !!u;case 'pick':return true}return true}
+function record(q,ok){const x=Object.assign({r:0,w:0,last:-1,st:0,due:0},S.q[q.id]);
+ if(sess.retry){if(ok){x.last=1}}else{if(ok){x.r++;x.last=1;x.st=Math.min((x.st||0)+1,5);x.due=now()+STEPS[x.st-1]*864e5}else{x.w++;x.last=0;x.st=1;x.due=now()+864e5}}
+ x.at=now();S.q[q.id]=x;
+ const d=fmt(new Date());if(!S.days.includes(d)){S.days.push(d);if(S.days.length>400)S.days.shift()}}
+function check(){const it=sess.list[sess.i],q=Q[it.id];
+ if(!ready(q,sess.u))return;
+ const ok=grade(q,sess.u);sess.fb={ok};
+ if(it.k==='card'){render();return}
+ sess.n++;if(ok){sess.ok++;const g=sess.retry?5:10;sess.xp+=g;S.xp[q.s]=(S.xp[q.s]||0)+g}else if(!sess.retry)sess.wrong.push(it.id);
+ record(q,ok);
+ if(sess.lid&&stickPasses()){}
+ save();render()}
+function next(){sess.i++;
+ // помилки повторюємо один раз наприкінці, але перед вправою на папері
+ if(!sess.retry&&sess.wrong.length){const cur=sess.list[sess.i];if(!cur||cur.k==='ex'){sess.retry=true;sess.list.splice(sess.i,0,...sess.wrong.map(id=>item(id,{again:1})))}}
+ if(sess.i>=sess.list.length){finish();return}
+ fresh();render();window.scrollTo(0,0)}
+function finish(){
+ let bonus=0;const L=sess.lid?LS[sess.lid]:null;
+ if(L){if(sess.list.some(it=>it.k==='card'))S.lt[L.id]=1;stickPasses();if(lpassed(L)&&!S.lpx[L.id]){S.lpx[L.id]=1;bonus=30;S.xp[L.s]=(S.xp[L.s]||0)+30}}
+ sess.bonus=bonus;
+ S.log.unshift({ts:now(),k:sess.mode,s:sess.s||null,lid:sess.lid||null,t:sess.title,n:sess.n,ok:sess.ok,xp:sess.xp+bonus,ex:sess.exDone?sess.exMedDone:null});
+ if(S.log.length>200)S.log.length=200;
+ save();view='done';render();window.scrollTo(0,0)}
+function quit(){if(sess&&sess.lid&&sess.list.slice(0,sess.i).some(it=>it.k==='card'))S.lt[sess.lid]=1;
+ if(sess&&sess.n>0){S.log.unshift({ts:now(),k:sess.mode,s:sess.s||null,lid:sess.lid||null,t:sess.title+' (перервано)',n:sess.n,ok:sess.ok,xp:sess.xp});if(S.log.length>200)S.log.length=200}
+ save();sess=null;view=subj&&view==='sess'?'home':'home';if(pendingRemote){S=pendingRemote;pendingRemote=null}render()}
+function exDone(r){const it=sess.list[sess.i],L=LS[it.lid],m=exMed||S.med;
+ const p=S.px[L.id]||{n:0,m:{}};p.n++;p.at=now();p.r=r;p.m[m]=(p.m[m]||0)+1;S.px[L.id]=p;
+ S.xp[L.s]=(S.xp[L.s]||0)+20;sess.xp+=20;sess.exDone=true;sess.exMedDone=m;
+ const d=fmt(new Date());if(!S.days.includes(d))S.days.push(d);
+ save();next()}
+
+// ---------- малювання ----------
+function tabs(){return '<nav class="tabs"><div>'+[['home','Головна'],['map','Мапа'],['stats','Статистика'],['log','Журнал']].map(([k,t])=>'<button data-a="tab" data-v="'+k+'" class="'+(view===k||(k==='home'&&view==='subj')?'on':'')+'">'+I[k]+t+'</button>').join('')+'</div></nav>'}
+function topPills(){return '<div class="pills"><span class="pill" title="Днів поспіль">'+I.flame+streak()+'</span><span class="pill" title="Досвід">'+I.drop+xpAll()+' XP</span></div>'}
+function lessonArt(L){const c=L.cards.map(id=>Q[id]).find(c=>c.svg);return c?c.svg:G.sphere({labels:false})}
+function home(){
+ const L=nextPlan(),sb=L?SB(L.s):null,m=MB(S.med),due=dueList().length,hard=hardLessons().length;
+ let h='<div class="top"><h1>Тренажер з живопису</h1>'+topPills()+'</div>';
+ if(L){const arr=LBY[L.s];
+  h+='<section class="hero" style="--c:'+sb.c+'"><div class="lbl">'+esc(sb.name)+' · '+LVN[L.l]+' · урок '+(L.idx+1)+' з '+arr.length+'</div><h2>'+esc(L.t)+'</h2><p class="d">'+esc(L.d)+'</p>'+
+  '<div class="art">'+lessonArt(L)+'</div><div class="dots">'+arr.map(x=>'<i class="'+(lclear(x)?'dn':x===L?'cur':'')+'"></i>').join('')+'</div>'+
+  '<button class="btn w" data-a="les" data-v="'+L.id+'">'+(lstarted(L)?'Продовжити урок':'Почати урок')+'</button></section>'}
+ else h+='<section class="hero"><div class="lbl">План пройдено</div><h2>Усі 48 уроків позаду</h2><p class="d">Тепер найкраща практика — повторення, змішане тренування і власні картини.</p></section>';
+ h+='<button class="medrow" data-a="medsheet" style="--mc:'+m.c+'"><span class="dot"></span><span><b>Мій медіум: '+esc(m.n)+'</b><small>Вправи на папері підлаштовуються під нього</small></span><span class="go">Змінити</span></button>';
+ h+='<div class="row2"><button class="tile" data-a="mode" data-v="mix">'+I.mix+'<b>Змішане тренування</b><small>10 задач з усіх розпочатих уроків</small></button>'+
+  '<button class="tile" data-a="mode" data-v="due">'+I.rep+'<b>Повторення</b><span class="big">'+due+'</span><small>'+(due?plural(due,'задача чекає','задачі чекають','задач чекають'):'на сьогодні все')+'</small></button>'+
+  '<button class="tile" data-a="mode" data-v="hard">'+I.hard+'<b>Важкі теми</b><span class="big">'+hard+'</span><small>уроки з точністю нижче 70%</small></button>'+
+  '<button class="tile" data-a="exnext">'+I.brush+'<b>Вправа на папері</b><small>'+esc(exPickLabel())+'</small></button></div>';
+ h+='<h3>Дисципліни</h3><div class="subs">'+SUBJ.map(sb=>{const n=LBY[sb.id].length,p=passedCount(sb.id);return '<button class="sub" data-a="subj" data-v="'+sb.id+'" style="--c:'+sb.c+'"><span class="ic">'+I[sb.ic]+'</span><span class="tx"><b>'+esc(sb.name)+'</b><small>'+esc(sb.d)+'</small><span class="bar"><i style="width:'+Math.round(100*p/Math.max(n,1))+'%"></i></span></span><small>'+p+'/'+n+'</small></button>'}).join('')+'</div>';
+ h+='<p class="note" id="sync">'+syncText()+'</p>';
+ return h+tabs()}
+function exPick(){const done=L=>S.px[L.id];
+ const cand=PLAN.filter(L=>L.ex&&lstarted(L)&&!lskip(L));
+ return cand.find(L=>!done(L))||cand.find(L=>!(done(L).m||{})[S.med])||cand.sort((a,b)=>(done(a).at||0)-(done(b).at||0))[0]||PLAN.find(L=>L.ex&&lopen(L))}
+function exPickLabel(){const L=exPick();return L?L.ex.h:'Відкриється з першим уроком'}
+function subjView(){const sb=SB(subj),arr=LBY[subj];let h='<button class="back" data-a="tab" data-v="home">'+I.back+'Головна</button><div style="--c:'+sb.c+'"><h1>'+esc(sb.name)+'</h1><p class="mut" style="margin-top:6px">'+esc(sb.d)+'. Пройдено '+passedCount(subj)+' з '+arr.length+'.</p>';
+ for(const l of[1,2,3]){const ls=arr.filter(L=>L.l===l);if(!ls.length)continue;h+='<div class="lvl">Рівень '+l+' · '+LVN[l]+'</div>'+ls.map(lesRow).join('')}
+ h+='<button class="btn g" style="margin-top:18px" data-a="mode" data-v="subj">Тренування з дисципліни</button></div>';return h+tabs()}
+function lesState(L){return lpassed(L)?'dn':lskip(L)?'sk':!lopen(L)?'lk':nextIn(L.s)===L?'cur':''}
+function lesRow(L){const s=lesState(L);return '<button class="les '+s+'" data-a="sheet" data-v="'+L.id+'"><span class="st">'+(s==='dn'?I.check:s==='lk'?I.lock:s==='sk'?I.skip:(L.idx+1))+'</span><span><b>'+esc(L.t)+'</b><small>'+esc(L.d)+(lstarted(L)&&!lpassed(L)?' · '+lpct(L)+'%':'')+'</small></span></button>'}
+function mapView(){let h='<div class="top"><h1>Мапа</h1>'+topPills()+'</div><p class="mut" style="margin:-8px 0 16px">Торкнися будь-якого уроку, навіть закритого, щоб побачити, що в ньому.</p>';
+ for(const sb of SUBJ){const arr=LBY[sb.id];h+='<section class="mwrap" style="--c:'+sb.c+'"><h3><span class="ic">'+I[sb.ic]+'</span>'+esc(sb.name)+'</h3><div class="map">';
+  let lv=0;arr.forEach((L,i)=>{if(L.l!==lv){lv=L.l;h+='<div class="mlv">'+LVN[lv]+'</div>'}const s=lesState(L),off=[0,28,56,28][i%4];h+='<button class="mnode '+s+'" data-a="sheet" data-v="'+L.id+'" style="padding-inline-start:'+off+'px"><span class="o">'+(s==='dn'?I.check:s==='lk'?I.lock:s==='sk'?I.skip:(i+1))+'</span><span><b>'+esc(L.t)+'</b><small>'+(s==='sk'?'пропущено':s==='lk'?'відкриється після попереднього':s==='dn'?'пройдено':lstarted(L)?lpct(L)+'%':'відкрито')+'</small></span></button>'});
+  h+='</div></section>'}
+ return h+tabs()}
+function lessonSheet(L){const sb=SB(L.s),s=lesState(L),prev=LBY[L.s][L.idx-1];
+ const ideas=L.cards.map(id=>Q[id]).filter(c=>c.k==='idea'||c.k==='ex').map(c=>c.h).filter(Boolean);
+ const types={};L.ids.forEach(id=>{const t=Q[id].t;types[t]=(types[t]||0)+1});
+ let h='<div class="grab"></div><span class="tag c" style="--c:'+sb.c+'">'+esc(sb.name)+' · '+LVN[L.l]+'</span><h2>'+esc(L.t)+'</h2><p class="mut" style="margin:8px 0">'+esc(L.d)+'</p>';
+ h+='<p><b>'+(s==='dn'?'Пройдено.':s==='sk'?'Пропущено. Можна повернути в план будь-коли.':s==='lk'?'Відкриється, коли пройдеш або пропустиш урок «'+esc(prev?prev.t:'')+'».':lstarted(L)?'Розв’язано '+lpct(L)+'%. Для проходження потрібно '+LPASS+'%.':'Відкрито.')+'</b></p>';
+ if(ideas.length)h+='<p class="mut" style="margin-top:10px;font-weight:800">Що вивчиш</p><ul class="steps">'+ideas.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>';
+ h+='<div class="kv">'+Object.keys(types).map(t=>'<span>'+TN[t]+' × '+types[t]+'</span>').join('')+'</div>';
+ if(L.ref){if((window.IMGS||{})[L.id])h+='<img class="sthumb" src="img/'+L.id+'.jpg" alt="'+esc(L.ref.w)+'" loading="lazy">';h+='<p><b>Розбір картини:</b> '+esc(L.ref.w)+', '+esc(L.ref.a)+'</p>'}
+ if(L.ex)h+='<p><b>Вправа на папері:</b> '+esc(L.ex.h)+'</p>';
+ h+='<div style="display:grid;gap:10px;margin-top:16px">';
+ if(s!=='lk'){if(lstarted(L)&&!lpassed(L)&&S.lt[L.id])h+='<button class="btn" data-a="go" data-v="'+L.id+'" data-m="practice">Продовжити: задачі, що лишились</button><button class="btn g" data-a="go" data-v="'+L.id+'" data-m="theory">Переглянути теорію ще раз</button>';
+  else h+='<button class="btn" data-a="go" data-v="'+L.id+'" data-m="full">'+(lpassed(L)?'Пройти ще раз':'Почати урок')+'</button>';
+  if(L.ex)h+='<button class="btn g" data-a="go" data-v="'+L.id+'" data-m="ex">Лише вправа на папері</button>'}
+ if(!lpassed(L))h+='<button class="btn g s" data-a="skip" data-v="'+L.id+'">'+(lskip(L)?'Повернути урок у план':'Пропустити урок')+'</button>';
+ h+='<button class="btn g s" data-a="close">Закрити</button></div>';return h}
+function medSheet(){return '<div class="grab"></div><h2>Мій медіум</h2><p class="mut" style="margin:8px 0 14px">Вправи на папері показують поради для обраного матеріалу. У кожній вправі його можна перемкнути.</p>'+
+ MED.map(m=>'<button class="medrow" data-a="setmed" data-v="'+m.id+'" style="--mc:'+m.c+';'+(S.med===m.id?'outline:3px solid '+m.c:'')+'"><span class="dot"></span><span><b>'+esc(m.n)+'</b><small>'+esc(m.kind)+'. '+esc(m.about)+'</small></span></button>').join('')+
+ '<button class="btn g s" style="margin-top:14px" data-a="close">Закрити</button>'}
+function sheetHtml(){if(!sheet)return '';let b='';if(sheet.k==='les')b=lessonSheet(LS[sheet.id]);else if(sheet.k==='med')b=medSheet();else b='<div class="grab"></div><h2>'+esc(sheet.t)+'</h2><p style="margin:10px 0 16px">'+esc(sheet.d)+'</p><button class="btn g" data-a="close">Зрозуміло</button>';
+ return '<div class="sheetbg" data-a="bgclose"><div class="sheet" role="dialog" aria-modal="true">'+b+'</div></div>'}
+
+// ---------- задача ----------
+function optHtml(q,i,cls){const o=q.o[i];if(typeof o==='string')return '<span class="k">'+String.fromCharCode(65+sess.perm.indexOf(i))+'</span><span>'+inl(o)+'</span>';
+ if(o.svg)return fig(o.svg)+(o.l?'<span>'+inl(o.l)+'</span>':'');return (o.c?'<span class="swc" style="background:'+o.c+'"></span>':'')+'<span>'+inl(o.l||'')+'</span>'}
+function qBody(q,u,fb){let h='';const dis=fb?' disabled':'';
+ if(q.t==='mc'||q.t==='ms'){const grid=q.o.some(o=>o&&o.svg);h+=(q.svg?fig(q.svg):'')+'<div class="opts'+(grid?' grid':'')+'">';
+  for(const i of sess.perm){const on=q.t==='mc'?u===i:u.includes(i);let c=on?'on':'';if(fb){const right=q.t==='mc'?i===q.a:q.a.includes(i);c=right?'ok':on?'bad':''}
+   h+='<button class="opt'+(q.o[i].svg?' v':'')+' '+c+'" data-a="opt" data-v="'+i+'"'+dis+'>'+optHtml(q,i)+'</button>'}h+='</div>'}
+ else if(q.t==='val'){h+=q.svg?fig(q.svg):'<div class="bigsw" style="background:'+(q.bg||'#808080')+'"><i style="background:'+q.c+'"></i></div>';
+  h+='<div class="scale">';for(let i=1;i<=9;i++){let c=u===i?'on':'';if(fb&&i===valA(q))c+=' ok';h+='<button class="'+c+'" data-a="val" data-v="'+i+'" style="background:'+G.grey(i)+';color:'+(i<5?'#fff':'#111')+'"'+dis+'>'+i+'</button>'}h+='</div><p class="note" style="margin-top:6px">1 — чорний, 9 — білий</p>'}
+ else if(q.t==='ord'){h+=(q.svg?fig(q.svg):'')+'<div class="ordl">';for(const i of sess.order){const it=q.items[i],p=u.indexOf(i);h+='<button class="ordi'+(p>=0?' on':'')+'" data-a="ord" data-v="'+i+'"'+dis+'><span class="n">'+(p>=0?p+1:'')+'</span>'+(it.c?'<span class="swc" style="background:'+it.c+'"></span>':'')+'<span>'+inl(it.l||'')+'</span></button>'}h+='</div>';
+  if(fb&&!fb.ok)h+='<p class="note">Правильний порядок: '+ordAnswer(q).map(i=>q.items[i].l||('зразок '+(sess.order.indexOf(i)+1))).join(' → ')+'</p>';
+  if(!fb)h+='<p class="note">Торкайся по черзі. Повторний дотик прибирає номер.</p>'}
+ else if(q.t==='spot'){let s=q.svg;h+='<div class="fig" data-spot="1">'+s+'</div>';if(!fb)h+='<p class="note">Торкнися потрібного місця на схемі.</p>'}
+ else if(q.t==='bkt'){h+=(q.svg?fig(q.svg):'')+'<div class="bk">';for(const i of sess.order){const it=q.items[i],lab=typeof it[0]==='string'?{l:it[0]}:it[0];let c='';if(fb)c=u[i]===it[1]?'ok':'bad';
+   h+='<div class="bki '+c+'"><span class="nm">'+(lab.c?'<span class="swc" style="background:'+lab.c+'"></span>':'')+inl(lab.l||'')+(fb&&u[i]!==it[1]?' <small class="mut">→ '+esc(q.groups[it[1]])+'</small>':'')+'</span>'+q.groups.map((g,gi)=>'<button class="ch'+(u[i]===gi?' on':'')+'" data-a="bkt" data-v="'+i+'" data-g="'+gi+'"'+dis+'>'+esc(g)+'</button>').join('')+'</div>'}h+='</div>'}
+ else if(q.t==='pick'){const mine=G.hsl(u[0],u[1],u[2]);h+=(q.svg?fig(q.svg):'')+'<div class="pk"><div style="background:'+q.target+'"><span>ціль</span></div><div id="mine" style="background:'+mine+'"><span>твій колір</span></div></div><div class="rng">'+
+  '<label>Відтінок<input type="range" id="pk0" min="0" max="359" value="'+u[0]+'" data-a="pk" data-v="0" style="background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)"'+dis+'></label>'+
+  '<label>Насиченість<input type="range" id="pk1" min="0" max="100" value="'+u[1]+'" data-a="pk" data-v="1" style="background:linear-gradient(90deg,'+G.hsl(u[0],0,u[2])+','+G.hsl(u[0],100,u[2])+')"'+dis+'></label>'+
+  '<label>Світлота<input type="range" id="pk2" min="0" max="100" value="'+u[2]+'" data-a="pk" data-v="2" style="background:linear-gradient(90deg,#000,'+G.hsl(u[0],u[1],50)+',#fff)"'+dis+'></label></div>'}
+ else if(q.t==='place'){h+='<div class="fig placew" data-place="1">'+q.svg.replace('</svg>',(u?'<circle cx="'+u[0]+'" cy="'+u[1]+'" r="9" fill="#e8590c" stroke="#fff" stroke-width="3"/>':'')+(fb?q.zones.map(z=>'<rect x="'+z[0]+'" y="'+z[1]+'" width="'+z[2]+'" height="'+z[3]+'" fill="none" stroke="#178a4c" stroke-width="3" stroke-dasharray="6 4"/>').join(''):'')+'</svg>')+'</div>';if(!fb)h+='<p class="note">Торкнися місця на схемі.</p>'}
+ return h}
+function pickFb(q,u){const m=G.toHsl(G.hsl(u[0],u[1],u[2])),t=G.toHsl(q.target);const tips=[];let dh=Math.abs(m[0]-t[0]);dh=Math.min(dh,360-dh);
+ if(Math.abs(m[2]-t[2])>8)tips.push(m[2]>t[2]?'твій колір світліший за ціль':'твій колір темніший за ціль');
+ if(t[1]>12&&dh>18)tips.push('відтінок зміщений');if(Math.abs(m[1]-t[1])>15)tips.push(m[1]>t[1]?'занадто насичено':'замало насиченості');
+ return 'Різниця: '+Math.round(G.dE(G.hsl(u[0],u[1],u[2]),q.target))+' (зараховується до '+(q.tol||12)+'). '+(tips.length?tips.join(', ')+'.':'')}
+function cardHtml(q){const L=LS[q.lid];
+ if(q.k==='idea')return '<span class="tag">Ідея</span><h2 style="margin-bottom:12px">'+esc(q.h)+'</h2>'+(q.svg?fig(q.svg):'')+'<div class="tx">'+rich(q.tx)+'</div>';
+ if(q.k==='ex')return '<span class="tag">Приклад</span><h2 style="margin-bottom:12px">'+esc(q.h)+'</h2>'+(q.svg?fig(q.svg):'')+(q.tx?'<div class="tx">'+rich(q.tx)+'</div>':'')+(q.steps?'<ol class="steps tx">'+q.steps.map(s=>'<li>'+inl(s)+'</li>').join('')+'</ol>':'');
+ if(q.k==='ref'){const r=L.ref;return '<span class="tag">Розбір картини</span><div class="ref"><div class="w">'+esc(r.w)+'</div><div class="a">'+esc(r.a)+', '+esc(r.y)+' · '+esc(r.m)+'</div>'+picHtml(q.lid,r)+'<p style="font-weight:800">На що дивитися</p><ul class="steps tx">'+r.look.map(x=>'<li>'+inl(x)+'</li>').join('')+'</ul><a href="https://en.wikipedia.org/w/index.php?search='+encodeURIComponent(r.en)+'" target="_blank" rel="noopener">Більше про картину у Вікіпедії</a></div>'}
+ return ''}
+function exHtml(L){const e=L.ex,tonal=!!e.tonal;let mid=exMed||S.med;if(!tonal&&MB(mid).tonalOnly)mid='wc';const m=MB(mid);
+ const need=(tonal?['tone']:[]).concat(e.need||[]).filter((k,i,a)=>a.indexOf(k)===i);
+ let h='<span class="tag">Вправа на папері · '+esc(e.time||'20–30 хв')+'</span><h2 style="margin-bottom:10px">'+esc(e.h)+'</h2><div class="tx">'+rich(e.goal)+'</div>';
+ h+='<p style="font-weight:900;margin:14px 0 6px">Медіум</p><div class="medsw" role="tablist">'+MED.filter(x=>tonal||!x.tonalOnly).map(x=>'<button role="tab" aria-selected="'+(x.id===mid)+'" class="'+(x.id===mid?'on':'')+'" data-a="exmed" data-v="'+x.id+'" style="--mc:'+x.c+'"><i></i>'+esc(x.n)+'</button>').join('')+'</div>';
+ h+='<p style="font-weight:900;margin:4px 0 0">Кроки</p><ol class="steps tx">'+e.steps.map(s=>'<li>'+inl(s)+'</li>').join('')+'</ol>';
+ h+='<div class="mbox" style="--mc:'+m.c+'"><h4>'+esc(m.n)+': як це зробити</h4>'+(e.m&&e.m[mid]?'<div class="spec">'+inl(e.m[mid])+'</div>':'')+'<dl><dt>Що знадобиться</dt><dd>'+esc(m.kit)+'</dd><dt>Основа</dt><dd>'+esc(m.surf)+'</dd>'+need.map(k=>'<dt>'+esc(window.NEEDN[k])+'</dt><dd>'+esc(m[k])+'</dd>').join('')+'</dl></div>';
+ if(e.check)h+='<p style="font-weight:900;margin:6px 0 2px">Перевір себе</p>'+e.check.map((c,i)=>'<label class="chk"><input type="checkbox" id="chk'+i+'"><span>'+inl(c)+'</span></label>').join('');
+ const p=S.px[L.id];if(p)h+='<p class="note">Виконано '+p.n+' '+plural(p.n,'раз','рази','разів')+(Object.keys(p.m).length?': '+Object.keys(p.m).map(k=>MB(k).n+' '+p.m[k]).join(', '):'')+'.</p>';
+ h+='<p style="font-weight:900;margin:16px 0 0">Як пройшло?</p><div class="rate"><button data-a="exdone" data-v="1">Легко</button><button data-a="exdone" data-v="2">Нормально</button><button data-a="exdone" data-v="3">Важко</button></div>';
+ return h}
+function qView(){const it=sess.list[sess.i];const tot=sess.list.length,sb=SB(sess.s)||SUBJ[0];
+ let h='<div class="sbar" style="--c:'+sb.c+'"><button class="x" data-a="quit" aria-label="Вийти">'+I.cross+'</button><div class="bar"><i style="width:'+Math.round(100*sess.i/tot)+'%"></i></div><span class="pill">'+I.drop+sess.xp+'</span></div>';
+ let foot='';
+ if(it.k==='ex'){h+=exHtml(LS[it.lid]);foot='<button class="btn g" data-a="next">Зроблю пізніше</button>'}
+ else{const q=Q[it.id];
+  if(q.learn&&(q.k==='idea'||q.k==='ex'||q.k==='ref')){h+=cardHtml(q);foot='<button class="btn" data-a="next">Далі</button>'}
+  else{const fb=sess.fb;const tag=q.k==='try'?'Спробуй навмання':q.k==='guide'?'З підказкою':it.again?'Ще раз':it.rev?'Повторення: '+esc(LS[q.lid].t):sess.mode==='lesson'?'Практика':esc(LS[q.lid].t);
+   h+='<span class="tag'+(it.rev||it.again?'':' c')+'" style="--c:'+sb.c+'">'+tag+'</span><div class="qt">'+inl(q.q)+'</div>';
+   if(q.k==='guide'&&q.hint&&!fb)h+='<div class="hint">'+inl(q.hint)+'</div>';
+   h+=qBody(q,sess.u,fb);
+   if(fb){const txt=q.t==='pick'?pickFb(q,sess.u)+(q.why?' '+q.why:''):q.why||'';
+    h+='<div class="fb '+(q.k==='try'?'inf':fb.ok?'ok':'bad')+'"><b class="h">'+(q.k==='try'?(fb.ok?'Влучно!':'Нічого страшного'):fb.ok?'Правильно':'Не зовсім')+'</b>'+(q.k==='try'?'<p>'+(fb.ok?'Інтуїція працює. ':'Це була спроба до пояснення, вона не рахується. ')+'</p>':'')+'<div>'+rich(txt)+'</div></div>';
+    foot='<button class="btn" data-a="next">Далі</button>'}
+   else foot='<button class="btn" data-a="check"'+(ready(q,sess.u)?'':' disabled')+'>Перевірити</button>'}}
+ return h+'<div class="foot"><div>'+foot+'</div></div>'}
+function doneView(){const L=sess.lid?LS[sess.lid]:null,pc=sess.n?Math.round(100*sess.ok/sess.n):0;
+ let h='<div class="done"><h2>'+(sess.n?pc>=75?'Чудова робота':'Добрий початок':'Готово')+'</h2>';
+ if(sess.n)h+='<div class="big">'+sess.ok+'/'+sess.n+'</div><p class="mut">правильних відповідей</p>';
+ h+='<div class="stat"><div><b>+'+(sess.xp+(sess.bonus||0))+'</b><small>XP</small></div><div><b>'+streak()+'</b><small>'+plural(streak(),'день','дні','днів')+' поспіль</small></div><div><b>'+(sess.exDone?'так':'ні')+'</b><small>вправа на папері</small></div></div>';
+ if(L){h+='<p style="font-weight:800">'+(lpassed(L)?(sess.passBefore?'Урок «'+esc(L.t)+'» пройдено.':'Урок «'+esc(L.t)+'» пройдено! Наступний уже відкрито.'):(lpct(L)?'Розв’язано '+lpct(L)+'% задач уроку. Для проходження потрібно '+LPASS+'%, і розв’язані задачі вже зараховано.':'Поки жодної задачі не зараховано. Наступна спроба покаже лише нерозв’язані задачі, без теорії.'))+'</p>';
+  const nx=nextIn(L.s);h+='<div style="display:grid;gap:10px;margin-top:18px">';
+  if(!lpassed(L))h+='<button class="btn" data-a="go" data-v="'+L.id+'" data-m="practice">Дорозв’язати задачі, що лишились</button>';
+  else if(nx)h+='<button class="btn" data-a="go" data-v="'+nx.id+'" data-m="full">Далі: '+esc(nx.t)+'</button>';
+  if(L.ex&&!sess.exDone)h+='<button class="btn g" data-a="go" data-v="'+L.id+'" data-m="ex">Вправа на папері</button>';
+  h+='<button class="btn g" data-a="tab" data-v="home">На головну</button></div>'}
+ else h+='<div style="display:grid;gap:10px;margin-top:18px"><button class="btn" data-a="mode" data-v="'+sess.mode+'">Ще одне коло</button><button class="btn g" data-a="tab" data-v="home">На головну</button></div>';
+ return h+'</div>'}
+function statsView(){let h='<div class="top"><h1>Статистика</h1>'+topPills()+'</div>';
+ const totL=Object.keys(LS).length,pL=Object.values(LS).filter(lpassed).length,exN=Object.values(S.px).reduce((a,p)=>a+p.n,0);
+ h+='<div class="stat"><div><b>'+pL+'/'+totL+'</b><small>уроків пройдено</small></div><div><b>'+(acc()==null?'—':acc()+'%')+'</b><small>точність</small></div><div><b>'+exN+'</b><small>вправ на папері</small></div></div>';
+ h+='<h3>Дисципліни</h3>'+SUBJ.map(sb=>{const a=acc(sb.id);return '<div class="srow" style="--c:'+sb.c+'"><span class="ic">'+I[sb.ic]+'</span><span class="t"><b>'+esc(sb.name)+'</b><small>'+passedCount(sb.id)+' з '+LBY[sb.id].length+' уроків · точність '+(a==null?'—':a+'%')+'</small></span><span class="v">'+(S.xp[sb.id]||0)+' XP</span></div>'}).join('');
+ const mc={};for(const k in S.px)for(const m in S.px[k].m)mc[m]=(mc[m]||0)+S.px[k].m[m];
+ h+='<h3>Медіуми</h3>'+(Object.keys(mc).length?MED.filter(m=>mc[m.id]).map(m=>'<div class="srow"><span class="mdot" style="--mc:'+m.c+'"></span><span class="t"><b>'+esc(m.n)+'</b></span><span class="v">'+mc[m.id]+' '+plural(mc[m.id],'вправа','вправи','вправ')+'</span></div>').join(''):'<div class="empty">Тут з’являться медіуми, у яких ти виконала вправи на папері.</div>');
+ const hl=hardLessons();h+='<h3>Важкі теми</h3>'+(hl.length?hl.map(L=>{const t=lstat(L);return '<div class="srow" style="--c:'+SB(L.s).c+'"><span class="ic">'+I[SB(L.s).ic]+'</span><span class="t"><b>'+esc(L.t)+'</b><small>'+esc(SB(L.s).name)+'</small></span><span class="v">'+Math.round(100*t.r/(t.r+t.w))+'%</span></div>'}).join('')+'<button class="btn g s" style="margin-top:12px" data-a="mode" data-v="hard">Тренувати важкі теми</button>':'<div class="empty">Поки важких тем немає. Тема стає важкою, коли точність у ній нижче 70% після трьох відповідей.</div>');
+ h+='<details><summary>Як це працює</summary><div class="tx" style="margin-top:8px">'+rich('Кожен урок іде за одним планом: спроба навмання, ідея, приклад, розбір картини, задача з підказкою, практика, два повторення з попередніх уроків і вправа на папері.\n\nУрок пройдено, коли розв’язано 75% його задач. Пройдений урок лишається пройденим, навіть якщо пізніше помилишся в повторенні.\n\nЗадачі повертаються через 1, 3, 7, 16 і 35 днів після правильної відповіді. Помилка повертає задачу на завтра. У тренуваннях спершу йдуть нові задачі й ті, що настав час повторити, а щойно розв’язані відкладаються на 12 годин.\n\nЗмішане тренування чергує дисципліни: так знання краще переносяться в справжню роботу, ніж коли тренуєш одну тему підряд.')+'</div></details>';
+ h+='<p class="note" id="sync">'+syncText()+'</p>';if(SBX)h+='<p class="note">Акаунт: '+esc(window.__email||'')+'. <button class="out" data-a="logout">Вийти</button></p>';return h+tabs()}
+function logView(){let h='<div class="top"><h1>Журнал</h1>'+topPills()+'</div>';
+ if(!S.log.length)h+='<div class="empty">Тут з’являтимуться уроки, тренування й вправи на папері.</div>';
+ else h+=S.log.slice(0,100).map(e=>{const sb=SB(e.s)||{c:'#2b3fa0'},d=new Date(e.ts);return '<div class="logi" style="--c:'+sb.c+'"><span class="d"></span><div><b>'+esc(e.t||'')+'</b><small>'+d.toLocaleDateString('uk-UA',{day:'numeric',month:'long'})+', '+d.toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})+' · '+(e.n?e.ok+'/'+e.n+' правильно · ':'')+'+'+(e.xp||0)+' XP'+(e.ex?' · вправа: '+esc(MB(e.ex).n):'')+'</small></div></div>'}).join('');
+ return h+tabs()}
+function render(){const app=document.getElementById('app');let h='';
+ if(view==='sess')h=qView();else if(view==='done')h=doneView();else if(view==='map')h=mapView();else if(view==='stats')h=statsView();else if(view==='log')h=logView();else if(view==='subj')h=subjView();else h=home();
+ app.innerHTML=h+sheetHtml();
+ const sp=app.querySelector('[data-spot]');if(sp&&sess&&sess.u!=null)sp.querySelectorAll('.hs').forEach(e=>{if(e.getAttribute('data-k')===String(sess.u))e.classList.add('on')});
+ if(sp&&sess&&sess.fb){const q=Q[sess.list[sess.i].id];const a=(Array.isArray(q.a)?q.a:[q.a]).map(String);sp.querySelectorAll('.hs').forEach(e=>{if(a.includes(e.getAttribute('data-k'))){e.classList.add('on');e.style.stroke='#178a4c'}})}}
+
+const FLIPI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9a8 8 0 0 1 14-3l2 2"/><path d="M20 4v4h-4"/><path d="M20 15a8 8 0 0 1-14 3l-2-2"/><path d="M4 20v-4h4"/></svg>';
+function picHtml(id,r){const d=(window.IMGS||{})[id];
+ if(!d)return r.svg?fig(r.svg)+'<p class="note" style="margin:-8px 0 12px">Схема великих мас, не репродукція.</p>':'';
+ const [w,h]=d;
+ return '<div class="pic" data-a="flip" role="button" tabindex="0" aria-pressed="false" aria-label="Перевернути: картина або схема мас" style="aspect-ratio:'+w+'/'+h+';width:min(100%,calc(68vh*'+w+'/'+h+'));margin-left:auto;margin-right:auto"><div class="in"><img class="p0" src="img/'+id+'.jpg" alt="'+esc(r.w)+', '+esc(r.a)+'" decoding="async"><img class="p1" src="img/'+id+'-n.png" alt="Схема мас: '+esc(r.w)+'" decoding="async"></div><span class="lab">Картина</span></div>'
+  +'<button class="flipb" data-a="flip">'+FLIPI+'<span>Показати схему мас</span></button>'
+  +'<p class="credit">Схема: картина, зведена до трьох тонів (світле, середнє, темне). Зображення: Wikimedia Commons, суспільне надбання.</p>'}
+function flipPic(t){const box=t.closest('.ref');const p=box&&box.querySelector('.pic');if(!p)return;const on=p.classList.toggle('sch');p.setAttribute('aria-pressed',on?'true':'false');
+ p.querySelector('.lab').textContent=on?'Схема мас':'Картина';const b=box.querySelector('.flipb span');if(b)b.textContent=on?'Показати картину':'Показати схему мас'}
+// ---------- події ----------
+document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');
+ const hs=e.target.closest('.hs');if(hs&&view==='sess'&&sess&&!sess.fb&&e.target.closest('[data-spot]')){sess.u=hs.getAttribute('data-k');render();return}
+ const pl=e.target.closest('[data-place]');if(pl&&view==='sess'&&sess&&!sess.fb){const s=pl.querySelector('svg'),r=s.getBoundingClientRect(),vb=s.viewBox.baseVal;sess.u=[Math.round((e.clientX-r.left)/r.width*vb.width),Math.round((e.clientY-r.top)/r.height*vb.height)];render();return}
+ if(!t)return;const a=t.dataset.a,v=t.dataset.v;
+ if(a==='bgclose'){if(e.target===t){sheet=null;render()}return}
+ if(a==='tab'){view=v;sess=null;sheet=null;render();window.scrollTo(0,0)}
+ else if(a==='subj'){subj=v;view='subj';render();window.scrollTo(0,0)}
+ else if(a==='les'){const L=LS[v];if(lstarted(L)&&!lpassed(L)&&S.lt[L.id])startLesson(v,'practice');else startLesson(v,'full')}
+ else if(a==='sheet'){sheet={k:'les',id:v};render()}
+ else if(a==='close'){sheet=null;render()}
+ else if(a==='medsheet'){sheet={k:'med'};render()}
+ else if(a==='setmed'){S.med=v;sheet=null;save();render()}
+ else if(a==='go'){sheet=null;startLesson(v,t.dataset.m)}
+ else if(a==='skip'){const L=LS[v];if(S.sk[v])delete S.sk[v];else S.sk[v]=1;save();render()}
+ else if(a==='mode'){sheet=null;startMode(v,subj)}
+ else if(a==='exnext'){const L=exPick();if(L)startLesson(L.id,'ex')}
+ else if(a==='quit')quit();
+ else if(a==='check')check();
+ else if(a==='next')next();
+ else if(a==='flip')flipPic(t);
+ else if(a==='logout'){if(SBX)SBX.auth.signOut().then(()=>location.reload())}
+ else if(a==='opt'){const q=Q[sess.list[sess.i].id],i=+v;if(q.t==='mc')sess.u=i;else{const k=sess.u.indexOf(i);if(k>=0)sess.u.splice(k,1);else sess.u.push(i)}render()}
+ else if(a==='val'){sess.u=+v;render()}
+ else if(a==='ord'){const i=+v,k=sess.u.indexOf(i);if(k>=0)sess.u.splice(k);else sess.u.push(i);render()}
+ else if(a==='bkt'){sess.u[+v]=+t.dataset.g;render()}
+ else if(a==='exmed'){exMed=v;S.med=v;save();const y=window.scrollY;render();window.scrollTo(0,y)}
+ else if(a==='exdone')exDone(+v);
+});
+document.addEventListener('keydown',e=>{const p=e.target.closest&&e.target.closest('.pic');if(p&&(e.key==='Enter'||e.key===' ')){e.preventDefault();flipPic(p)}});
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset.a!=='pk'||!sess||sess.fb)return;sess.u[+t.dataset.v]=+t.value;const u=sess.u;
+ document.getElementById('mine').style.background=G.hsl(u[0],u[1],u[2]);
+ const s1=document.getElementById('pk1'),s2=document.getElementById('pk2');if(s1)s1.style.background='linear-gradient(90deg,'+G.hsl(u[0],0,u[2])+','+G.hsl(u[0],100,u[2])+')';if(s2)s2.style.background='linear-gradient(90deg,#000,'+G.hsl(u[0],u[1],50)+',#fff)'});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet){sheet=null;render()}
+ if(view==='sess'&&sess&&(e.key==='Enter')&&!e.target.matches('input,button')){const it=sess.list[sess.i];if(it.k==='ex')return;const q=Q[it.id];if(q.learn&&!q.t)next();else if(sess.fb)next();else check()}});
+
+if(stickPasses())local();
+// після оновлення сторінки повертаємо відкриту вкладку
+const hot=window.claude&&window.claude.hot;
+if(hot&&hot.snapshot)hot.snapshot(()=>({view:view==='sess'||view==='done'?'home':view,subj}));
+const boot=d=>{if(d&&d.view&&['home','map','stats','log','subj'].includes(d.view))view=d.view;if(d&&d.subj&&SB(d.subj))subj=d.subj;render();connect()};
+if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data||{});
+window.__pt={S:()=>S,Q,LS,LBY,ALL,PLAN,grade,valA,ordAnswer,startLesson,startMode,check,next,get sess(){return sess},set u(x){sess.u=x},render,exDone,lpassed,lopen};
+}
