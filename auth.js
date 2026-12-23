@@ -1,9 +1,13 @@
 // Вхід: без реєстрації. Акаунти додає адміністратор (див. supabase/README.md).
 (function(){
 const app=document.getElementById('app');
+// Мова: uk або ru. Береться з акаунта (user_metadata.lang), до входу — з цього пристрою.
+const CUR=window.PT_LANG==='ru'?'ru':'uk';document.documentElement.lang=CUR;document.title='Тренажер з живопису';
+const TRN=new Set(['g.js','media.js','c-val.js','c-col.js','c-lig.js','c-frm.js','c-edg.js','c-cmp.js','c-mrk.js','c-mst.js','app.js']);
+const src=n=>CUR==='ru'&&TRN.has(n)?n.replace(/\.js$/,'.ru.js'):n;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const SCRIPTS=['g.js','media.js','c-val.js','c-col.js','c-lig.js','c-frm.js','c-edg.js','c-cmp.js','c-mrk.js','c-mst.js','imgs.js','app.js'];
-function load(i){if(i>=SCRIPTS.length)return;const s=document.createElement('script');s.src=SCRIPTS[i];s.onload=()=>load(i+1);s.onerror=()=>{app.innerHTML='<p class="mut">Не вдалося завантажити '+esc(SCRIPTS[i])+'. Онови сторінку.</p>'};document.body.appendChild(s)}
+function load(i){if(i>=SCRIPTS.length)return;const s=document.createElement('script');s.src=src(SCRIPTS[i]);s.onload=()=>load(i+1);s.onerror=()=>{app.innerHTML='<p class="mut">Не вдалося завантажити '+esc(SCRIPTS[i])+'. Онови сторінку.</p>'};document.body.appendChild(s)}
 const MSG={'Invalid login credentials':'Неправильна пошта або пароль.','Email not confirmed':'Пошту ще не підтверджено. Напиши адміністраторці.','Signups not allowed for this instance':'Цей акаунт ще не додано. Напиши адміністраторці.'};
 const tr=m=>MSG[m]||(/not allowed|allowlist|дозвол/i.test(m)?'Цей акаунт ще не додано. Напиши адміністраторці.':m);
 function loginView(err){
@@ -21,7 +25,10 @@ function loginView(err){
 if(!window.SB_URL||!window.SB_KEY||!window.supabase){app.innerHTML='<p class="mut">Сайт ще не підключено до Supabase: заповни config.js.</p>';return}
 const sb=window.supabase.createClient(window.SB_URL,window.SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 window.__sb=sb;let started=false;
-function start(session){if(started)return;started=true;window.__uid=session.user.id;window.__email=session.user.email||'';app.innerHTML='<p class="mut">Завантажую тренажер…</p>';load(0)}
+function setLocal(l){try{localStorage.setItem('pt-lang',l)}catch(e){}}
+window.__lang=CUR;window.__setLang=async l=>{if(l!=='ru')l='uk';const {error}=await sb.auth.updateUser({data:{lang:l}});if(error){alert(error.message);return}setLocal(l);location.reload()};
+function start(session){if(started)return;started=true;window.__uid=session.user.id;window.__email=session.user.email||'';app.innerHTML='<p class="mut">Завантажую тренажер…</p>';
+ sb.auth.getUser().then(({data})=>data&&data.user?data.user:session.user,()=>session.user).then(u=>{const l=(u.user_metadata&&u.user_metadata.lang)==='ru'?'ru':'uk';setLocal(l);if(l!==CUR){location.reload();return}load(0)})}
 // помилка з редиректу Google (напр., акаунт не в списку дозволених)
 const hp=new URLSearchParams(location.hash.slice(1)+'&'+location.search.slice(1));const herr=hp.get('error_description');
 sb.auth.onAuthStateChange((ev,session)=>{if(session&&session.user)start(session);else if(ev==='SIGNED_OUT')location.reload()});

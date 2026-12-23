@@ -169,6 +169,7 @@ p{margin:0 0 .6em}p:last-child{margin-bottom:0}
 .lg-f input:focus{outline:none;border-color:#2b3fa0}
 .lg-f .btn{margin-top:6px;border:0;cursor:pointer}
 .lg-n{margin-top:18px}
+.lang{font:inherit;font-weight:800;color:var(--ink,inherit);background:transparent;border:1px solid currentColor;border-radius:8px;padding:2px 6px;margin-left:4px}
 .out{background:none;border:0;color:var(--mut);font:inherit;font-weight:800;text-decoration:underline;cursor:pointer;padding:4px 0}
 .ref{border:2px solid var(--line);border-radius:18px;padding:14px 16px;margin-top:4px}
 .ref .w{font-family:var(--hd);font-weight:700;font-size:18px;line-height:1.2}
@@ -228,6 +229,6 @@ details summary{font-weight:900;cursor:pointer;min-height:28px}
 <div id="app"><p class="mut">Завантажую тренажер…</p></div>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="auth.js"></script>
+<script>(function(){var l='uk';try{l=localStorage.getItem('pt-lang')||'uk'}catch(e){}if(l!=='ru')l='uk';window.PT_LANG=l;var s=document.createElement('script');s.src=l==='ru'?'auth.ru.js':'auth.js';document.body.appendChild(s)})()</script>
 </body>
 </html>
