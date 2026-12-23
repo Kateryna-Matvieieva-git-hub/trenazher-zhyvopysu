@@ -7,7 +7,7 @@ const TRN=new Set(['g.js','media.js','c-val.js','c-col.js','c-lig.js','c-frm.js'
 const src=n=>CUR==='ru'&&TRN.has(n)?n.replace(/\.js$/,'.ru.js'):n;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const SCRIPTS=['g.js','media.js','c-val.js','c-col.js','c-lig.js','c-frm.js','c-edg.js','c-cmp.js','c-mrk.js','c-mst.js','imgs.js','app.js'];
-function load(i){if(i>=SCRIPTS.length)return;const s=document.createElement('script');s.src=src(SCRIPTS[i]);s.onload=()=>load(i+1);s.onerror=()=>{app.innerHTML='<p class="mut">Не удалось загрузить '+esc(SCRIPTS[i])+'. Обнови страницу.</p>'};document.body.appendChild(s)}
+function load(i){if(i>=SCRIPTS.length)return;const s=document.createElement('script');s.src=src(SCRIPTS[i])+(window.PT_V?'?v='+window.PT_V:'');s.onload=()=>load(i+1);s.onerror=()=>{app.innerHTML='<p class="mut">Не удалось загрузить '+esc(SCRIPTS[i])+'. Обнови страницу.</p>'};document.body.appendChild(s)}
 const MSG={'Invalid login credentials':'Неверная почта или пароль.','Email not confirmed':'Почта ещё не подтверждена. Напиши администратору.','Signups not allowed for this instance':'Этот аккаунт ещё не добавлен. Напиши администратору.'};
 const tr=m=>MSG[m]||(/not allowed|allowlist|дозвол/i.test(m)?'Этот аккаунт ещё не добавлен. Напиши администратору.':m);
 function loginView(err){
