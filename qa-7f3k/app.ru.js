@@ -400,7 +400,7 @@ function openNote(lid){const L=LS[lid];const n=noteOf(lid);
  const ta=d.querySelector('textarea');setTimeout(()=>ta.focus(),50)}
 function openTheory(lid){const L=LS[lid];if(!L)return;let h='<div class="grab"></div><span class="tag c" style="--c:'+SB(L.s).c+'">'+esc(SB(L.s).name)+'</span><h2>'+esc(L.t)+'</h2><p class="mut" style="margin:6px 0 10px">'+esc(L.d)+'</p>';
  for(const id of L.cards){const q=Q[id];if(q.k==='idea'||q.k==='ex'||q.k==='ref')h+='<div class="bkc">'+cardHtml(q)+'</div>'}
- h+='<button class="btn" style="margin-top:12px" data-a="ovclose">Закрити</button>';overlay(h)}
+ h+='<button class="btn" style="margin-top:12px" data-a="ovclose">Закрыть</button>';overlay(h)}
 function toast(t){let e=document.getElementById('toast');if(!e){e=document.createElement('div');e.id='toast';e.className='toast';e.setAttribute('role','status');document.body.appendChild(e)}e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2200)}
 // ---------- копіювання завдання для ШІ ----------
 function exText(L){const e=L.ex;let mid=exMed||S.med;if(!e.tonal&&MB(mid).tonalOnly)mid='wc';const m=MB(mid);
