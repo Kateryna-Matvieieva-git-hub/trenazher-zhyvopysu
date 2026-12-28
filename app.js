@@ -63,7 +63,7 @@ plus:sv('<path d="M12 5v14M5 12h14"/>')
 };
 
 // ---------- стан ----------
-const blank=()=>({v:1,q:{},xp:{},days:[],log:[],upd:0,lp:{},lpx:{},lt:{},sk:{},med:'wc',px:{},last:'val',nt:{},phbw:1});
+const blank=()=>({v:1,q:{},xp:{},days:[],log:[],upd:0,lp:{},lpx:{},lt:{},sk:{},med:'wc',px:{},last:'val',nt:{},phbw:1,ck:{},dd:{}});
 let S=blank();
 try{const t=JSON.parse(localStorage.getItem(KEY));if(t&&t.v===1)S=Object.assign(blank(),t)}catch(e){}
 let bk='th',bkS='val',bkOpen=new Set(),view='home',subj='val',sess=null,sheet=null,sync='local',pendingRemote=null,exMed=null;
@@ -207,7 +207,7 @@ function exDone(r){const it=sess.list[sess.i],L=LS[it.lid],m=exMed||S.med;
  save();next()}
 
 // ---------- малювання ----------
-function tabs(){return '<nav class="tabs"><div>'+[['home','Головна'],['map','Мапа'],['book','Конспект'],['stats','Статистика'],['log','Журнал']].map(([k,t])=>'<button data-a="tab" data-v="'+k+'" class="'+(view===k||(k==='home'&&view==='subj')?'on':'')+'">'+I[k]+t+'</button>').join('')+'</div></nav>'}
+function tabs(){return '<nav class="tabs"><div>'+[['home','Головна'],['map','Мапа'],['book','Конспект'],['stats','Статистика'],['log','Журнал']].map(([k,t])=>'<button data-a="tab" data-v="'+k+'" class="'+(view===k||(k==='home'&&(view==='subj'||view==='daily'))?'on':'')+'">'+I[k]+t+'</button>').join('')+'</div></nav>'}
 function topPills(){return '<div class="pills"><span class="pill" title="Днів поспіль">'+I.flame+streak()+'</span><span class="pill" title="Досвід">'+I.drop+xpAll()+' XP</span></div>'}
 function lessonArt(L){const c=L.cards.map(id=>Q[id]).find(c=>c.svg);return c?c.svg:G.sphere({labels:false})}
 function home(){
@@ -218,6 +218,7 @@ function home(){
   '<div class="art">'+lessonArt(L)+'</div><div class="dots">'+arr.map(x=>'<i class="'+(lclear(x)?'dn':x===L?'cur':'')+'"></i>').join('')+'</div>'+
   '<button class="btn w" data-a="les" data-v="'+L.id+'">'+(lstarted(L)?'Продовжити урок':'Почати урок')+'</button></section>'}
  else h+='<section class="hero"><div class="lbl">План пройдено</div><h2>Усі 48 уроків позаду</h2><p class="d">Тепер найкраща практика — повторення, змішане тренування і власні картини.</p></section>';
+ h+=dailyCard();
  h+='<button class="medrow" data-a="medsheet" style="--mc:'+m.c+'"><span class="dot"></span><span><b>Мій медіум: '+esc(m.n)+'</b><small>Вправи на папері підлаштовуються під нього</small></span><span class="go">Змінити</span></button>';
  h+='<div class="row2"><button class="tile" data-a="mode" data-v="mix">'+I.mix+'<b>Змішане тренування</b><small>10 задач з усіх розпочатих уроків</small></button>'+
   '<button class="tile" data-a="mode" data-v="due">'+I.rep+'<b>Повторення</b><span class="big">'+due+'</span><small>'+(due?plural(due,'задача чекає','задачі чекають','задач чекають'):'на сьогодні все')+'</small></button>'+
@@ -228,8 +229,9 @@ function home(){
  return h+tabs()}
 function exPick(){const done=L=>S.px[L.id];
  const cand=PLAN.filter(L=>L.ex&&lstarted(L)&&!lskip(L));
+ const due=cand.filter(exDue).sort((a,b)=>(done(a).at||0)-(done(b).at||0));if(due.length)return due[0];
  return cand.find(L=>!done(L))||cand.find(L=>!(done(L).m||{})[S.med])||cand.sort((a,b)=>(done(a).at||0)-(done(b).at||0))[0]||PLAN.find(L=>L.ex&&lopen(L))}
-function exPickLabel(){const L=exPick();return L?L.ex.h:'Відкриється з першим уроком'}
+function exPickLabel(){const L=exPick();return L?(exDue(L)?'Час повторити: ':'')+L.ex.h:'Відкриється з першим уроком'}
 function subjView(){const sb=SB(subj),arr=LBY[subj];let h='<button class="back" data-a="tab" data-v="home">'+I.back+'Головна</button><div style="--c:'+sb.c+'"><h1>'+esc(sb.name)+'</h1><p class="mut" style="margin-top:6px">'+esc(sb.d)+'. Пройдено '+passedCount(subj)+' з '+arr.length+'.</p>';
  for(const l of[1,2,3]){const ls=arr.filter(L=>L.l===l);if(!ls.length)continue;h+='<div class="lvl">Рівень '+l+' · '+LVN[l]+'</div>'+ls.map(lesRow).join('')}
  h+='<button class="btn g" style="margin-top:18px" data-a="mode" data-v="subj">Тренування з дисципліни</button></div>';return h+tabs()}
@@ -294,11 +296,11 @@ function cardHtml(q){const L=LS[q.lid];
  return ''}
 function exHtml(L){const e=L.ex,tonal=!!e.tonal;let mid=exMed||S.med;if(!tonal&&MB(mid).tonalOnly)mid='wc';const m=MB(mid);
  const need=(tonal?['tone']:[]).concat(e.need||[]).filter((k,i,a)=>a.indexOf(k)===i);
- let h='<span class="tag">Вправа на папері · '+esc(e.time||'20–30 хв')+'</span><h2 style="margin-bottom:10px">'+esc(e.h)+'</h2><button class="cpy" data-a="excopy" data-v="'+L.id+'">'+I.copy+'<span>Скопіювати завдання</span></button><div class="tx">'+rich(e.goal)+'</div>';
+ let h=(exDue(L)?'<div class="hint">Цю вправу виконано '+exAgo(L)+' '+plural(exAgo(L),'день','дні','днів')+' тому. Час повторити її й порівняти з минулою спробою в «До і після».</div>':'')+'<span class="tag">Вправа на папері · '+esc(e.time||'20–30 хв')+'</span><h2 style="margin-bottom:10px">'+esc(e.h)+'</h2><button class="cpy" data-a="excopy" data-v="'+L.id+'">'+I.copy+'<span>Скопіювати завдання</span></button><div class="tx">'+rich(e.goal)+'</div>';
  h+='<p style="font-weight:900;margin:14px 0 6px">Медіум</p><div class="medsw" role="tablist">'+MED.filter(x=>tonal||!x.tonalOnly).map(x=>'<button role="tab" aria-selected="'+(x.id===mid)+'" class="'+(x.id===mid?'on':'')+'" data-a="exmed" data-v="'+x.id+'" style="--mc:'+x.c+'"><i></i>'+esc(x.n)+'</button>').join('')+'</div>';
  h+='<p style="font-weight:900;margin:4px 0 0">Кроки</p><ol class="steps tx">'+e.steps.map(s=>'<li>'+inl(s)+'</li>').join('')+'</ol>';
  h+='<div class="mbox" style="--mc:'+m.c+'"><h4>'+esc(m.n)+': як це зробити</h4>'+(e.m&&e.m[mid]?'<div class="spec">'+inl(e.m[mid])+'</div>':'')+'<dl><dt>Що знадобиться</dt><dd>'+esc(m.kit)+'</dd><dt>Основа</dt><dd>'+esc(m.surf)+'</dd>'+need.map(k=>'<dt>'+esc(window.NEEDN[k])+'</dt><dd>'+esc(m[k])+'</dd>').join('')+'</dl></div>';
- if(e.check)h+='<p style="font-weight:900;margin:6px 0 2px">Перевір себе</p>'+e.check.map((c,i)=>'<label class="chk"><input type="checkbox" id="chk'+i+'"><span>'+inl(c)+'</span></label>').join('');
+ if(e.check)h+='<p style="font-weight:900;margin:6px 0 2px">Перевір себе <small class="cklab" id="cklab-'+L.id+'">'+ckLabel(L.id)+'</small></p>'+e.check.map((c,i)=>'<label class="chk"><input type="checkbox" id="chk'+i+'" data-ck="'+L.id+'" data-i="'+i+'"'+(ckGet(L.id).includes(i)?' checked':'')+'><span>'+inl(c)+'</span></label>').join('');
  h+=aiBox(L.id);
  h+='<h3 class="phh">'+I.cam+'Мої спроби</h3><div class="phbox" id="phbox-'+L.id+'">'+phBlock(L.id)+'</div>';
  const p=S.px[L.id];if(p)h+='<p class="note">Виконано '+p.n+' '+plural(p.n,'раз','рази','разів')+(Object.keys(p.m).length?': '+Object.keys(p.m).map(k=>MB(k).n+' '+p.m[k]).join(', '):'')+'.</p>';
@@ -345,7 +347,7 @@ function logView(){let h='<div class="top"><h1>Журнал</h1>'+topPills()+'</
  else h+=S.log.slice(0,100).map(e=>{const sb=SB(e.s)||{c:'#2b3fa0'},d=new Date(e.ts);return '<div class="logi" style="--c:'+sb.c+'"><span class="d"></span><div><b>'+esc(e.t||'')+'</b><small>'+d.toLocaleDateString((window.__lang==='ru'?'ru-RU':'uk-UA'),{day:'numeric',month:'long'})+', '+d.toLocaleTimeString((window.__lang==='ru'?'ru-RU':'uk-UA'),{hour:'2-digit',minute:'2-digit'})+' · '+(e.n?e.ok+'/'+e.n+' правильно · ':'')+'+'+(e.xp||0)+' XP'+(e.ex?' · вправа: '+esc(MB(e.ex).n):'')+'</small></div></div>'}).join('');
  return h+tabs()}
 function render(){const app=document.getElementById('app');let h='';
- if(view==='sess')h=qView();else if(view==='done')h=doneView();else if(view==='map')h=mapView();else if(view==='stats')h=statsView();else if(view==='log')h=logView();else if(view==='book')h=bookView();else if(view==='subj')h=subjView();else h=home();
+ if(view==='sess')h=qView();else if(view==='done')h=doneView();else if(view==='map')h=mapView();else if(view==='stats')h=statsView();else if(view==='log')h=logView();else if(view==='book')h=bookView();else if(view==='daily')h=dailyView();else if(view==='subj')h=subjView();else h=home();
  app.innerHTML=h+sheetHtml();
  const sp=app.querySelector('[data-spot]');if(sp&&sess&&sess.u!=null)sp.querySelectorAll('.hs').forEach(e=>{if(e.getAttribute('data-k')===String(sess.u))e.classList.add('on')});
  if(sp&&sess&&sess.fb){const q=Q[sess.list[sess.i].id];const a=(Array.isArray(q.a)?q.a:[q.a]).map(String);sp.querySelectorAll('.hs').forEach(e=>{if(a.includes(e.getAttribute('data-k'))){e.classList.add('on');e.style.stroke='#178a4c'}})}}
@@ -382,7 +384,7 @@ function bookTheory(){const arr=LBY[bkS];let h='<p class="mut" style="margin:0 0
  return h}
 function bookEx(){let h='<p class="mut" style="margin:0 0 12px">Усі вправи на папері в одному місці. Торкнися вправи, щоб відкрити її з медіумами, фото спроб і кнопкою копіювання.</p>';
  for(const sb of SUBJ){const ls=LBY[sb.id].filter(L=>L.ex);if(!ls.length)continue;h+='<h3 class="bkx" style="--c:'+sb.c+'"><span class="ic">'+I[sb.ic]+'</span>'+esc(sb.name)+'</h3>';
-  h+=ls.map(L=>{const p=S.px[L.id];return '<button class="les exr" data-a="exopen" data-v="'+L.id+'" style="--c:'+sb.c+'"><span class="st">'+(p?I.check:I.brush)+'</span><span><b>'+esc(L.ex.h)+'</b><small>'+esc(L.t)+' · '+esc(L.ex.time||'20–30 хв')+(p?' · виконано '+p.n+' '+plural(p.n,'раз','рази','разів'):'')+'</small></span></button>'}).join('')}
+  h+=ls.map(L=>{const p=S.px[L.id];return '<button class="les exr" data-a="exopen" data-v="'+L.id+'" style="--c:'+sb.c+'"><span class="st">'+(p?I.check:I.brush)+'</span><span><b>'+esc(L.ex.h)+'</b><small>'+esc(L.t)+' · '+esc(L.ex.time||'20–30 хв')+(p?' · виконано '+p.n+' '+plural(p.n,'раз','рази','разів'):'')+(exDue(L)?' · час повторити':'')+'</small></span></button>'}).join('')}
  return h}
 function bookNotes(){const items=PLAN.filter(L=>noteOf(L.id));
  if(!items.length)return '<div class="empty">Нотаток поки немає. Додати нотатку можна під уроком у «Теорії», у картці уроку або кнопкою з аркушем під час уроку.</div>';
@@ -406,9 +408,9 @@ function exText(L){const e=L.ex;let mid=exMed||S.med;if(!e.tonal&&MB(mid).tonalO
  return t}
 function copyText(t){const ok=()=>toast('Завдання скопійовано');const fb=()=>{const a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();try{document.execCommand('copy');ok()}catch(e){toast('Не вдалося скопіювати')}a.remove()};
  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok,fb);else fb()}
-function aiBox(lid){return '<div class="aibox"><b>Перевір себе зі ШІ</b><p>Скопіюй завдання кнопкою '+I.copy+' і встав його в будь-який доступний ШІ-чат: ChatGPT, Claude чи Gemini. Додай фото роботи, і він оцінить її за пунктами «Перевір себе».</p><p><b>Порада:</b> завжди роби ще й чорно-біле фото роботи. Без кольору одразу видно, чи працюють тони. Додай його у свою спробу нижче і в чат із ШІ.</p><button class="lnk" data-a="excopy" data-v="'+lid+'">Скопіювати завдання</button></div>'}
+function aiBox(lid){return '<div class="aibox"><b>Перевір себе зі ШІ</b><p>Скопіюй завдання кнопкою '+I.copy+' і встав його в будь-який доступний ШІ-чат: ChatGPT, Claude чи Gemini. '+(lid==='daily'?'Додай фото етюду, і він підкаже, що вдалося і що покращити.':'Додай фото роботи, і він оцінить її за пунктами «Перевір себе».')+'</p><p><b>Порада:</b> завжди роби ще й чорно-біле фото роботи. Без кольору одразу видно, чи працюють тони. Додай його у свою спробу нижче і в чат із ШІ.</p><button class="lnk" data-a="excopy" data-v="'+lid+'">Скопіювати завдання</button></div>'}
 // ---------- фото спроб (Supabase Storage, кошик attempts) ----------
-const PHMAX=200,PHB='attempts',PH={};let phShare=null;
+const PHMAX=200,PHB='attempts',PH={};const phMax=lid=>lid==='daily'?2000:PHMAX;let phShare=null;
 const phRoot=lid=>UID+'/'+lid;
 const phCount=lid=>{const c=PH[lid];return c&&c.att?c.att.reduce((a,x)=>a+x.files.length,0):0};
 function phBlock(lid){
@@ -417,19 +419,20 @@ function phBlock(lid){
  if(c.ts&&now()-c.ts>45*6e4&&!c.loading&&!c.busy)phLoad(lid);
  if(c.err)return '<p class="note">Не вдалося завантажити фото. Онови сторінку.</p>';
  if(!c.att)return '<p class="note">Завантажую фото…</p>';
- const n=phCount(lid),left=PHMAX-n;
- let h='<p class="note" style="margin-top:0">'+(c.att.length?'Спроб: '+c.att.length+' · фото: '+n+' з '+PHMAX:'Сфотографуй роботу після кожної спроби, щоб бачити, як ростеш.')+'</p>';
+ const n=phCount(lid),left=phMax(lid)-n;
+ let h='<p class="note" style="margin-top:0">'+(c.att.length?(lid==='daily'?'Етюдів з фото: '+c.att.length+' · фото: '+n:'Спроб: '+c.att.length+' · фото: '+n+' з '+PHMAX):'Сфотографуй роботу після кожної спроби, щоб бачити, як ростеш.')+'</p>';
  h+='<label class="chk"><input type="checkbox" data-a="phbwopt" data-v="'+lid+'"'+(S.phbw===0?'':' checked')+'><span>Одразу додавати чорно-білу копію кожного фото</span></label>';
  if(c.busy)h+='<p class="note phbusy">'+esc(c.busy)+'</p>';
- h+='<button class="btn" data-a="phadd" data-v="'+lid+'" data-n="new"'+(left<=0||c.busy?' disabled':'')+'>'+I.cam+'Нова спроба: додати фото</button>';
- if(left<=0)h+='<p class="note">Досягнуто ліміту '+PHMAX+' фото для цієї вправи. Видали зайві, щоб додати нові.</p>';
+ h+='<button class="btn" data-a="phadd" data-v="'+lid+'" data-n="'+(lid==='daily'?dayNum():'new')+'"'+(left<=0||c.busy?' disabled':'')+'>'+I.cam+(lid==='daily'?'Додати фото сьогоднішнього етюду':'Нова спроба: додати фото')+'</button>';
+ if(left<=0)h+='<p class="note">Досягнуто ліміту '+phMax(lid)+' фото для цієї вправи. Видали зайві, щоб додати нові.</p>';
+ h+=baBlock(lid,c);
  for(const a of c.att.slice().reverse()){const d=new Date(a.at||0);
-  h+='<div class="att"><div class="atth"><b>Спроба '+a.n+'</b><small>'+(a.at?d.toLocaleDateString((window.__lang==='ru'?'ru-RU':'uk-UA'),{day:'numeric',month:'long'}):'')+' · '+a.files.length+' фото</small></div><div class="thumbs">'+
+  h+='<div class="att"><div class="atth"><b>'+esc(attLabel(lid,a))+'</b><small>'+(a.at&&lid!=='daily'?d.toLocaleDateString((window.__lang==='ru'?'ru-RU':'uk-UA'),{day:'numeric',month:'long'})+' · ':'')+a.files.length+' фото</small></div><div class="thumbs">'+
    a.files.map(f=>'<button class="thb'+(f.bw?' bw':'')+'" data-a="phview" data-v="'+lid+'" data-p="'+esc(f.path)+'" aria-label="Відкрити фото">'+(f.turl?'<img src="'+esc(f.turl)+'" alt="" loading="lazy">':'')+(f.bw?'<span>ЧБ</span>':'')+'</button>').join('')+
-   (left>0&&!c.busy?'<button class="thb add" data-a="phadd" data-v="'+lid+'" data-n="'+a.n+'" aria-label="Додати фото до спроби '+a.n+'">'+I.plus+'</button>':'')+'</div>'+
-   (navigator.share?'<button class="lnk" data-a="phprep" data-v="'+lid+'" data-n="'+a.n+'">'+I.share+'Надіслати спробу в ШІ-чат</button>':'')+'</div>'}
+   (left>0&&!c.busy?'<button class="thb add" data-a="phadd" data-v="'+lid+'" data-n="'+a.n+'" aria-label="Додати фото: '+esc(attLabel(lid,a))+'">'+I.plus+'</button>':'')+'</div>'+
+   attCk(lid,a)+(navigator.share?'<button class="lnk" data-a="phprep" data-v="'+lid+'" data-n="'+a.n+'">'+I.share+'Надіслати спробу в ШІ-чат</button>':'')+'</div>'}
  return h}
-function phPaint(lid){const b=document.getElementById('phbox-'+lid);if(b)b.innerHTML=phBlock(lid)}
+function phPaint(lid){const b=document.getElementById('phbox-'+lid);if(b)b.innerHTML=phBlock(lid);ckPaint(lid)}
 async function phList(prefix){const {data,error}=await SBX.storage.from(PHB).list(prefix,{limit:1000,sortBy:{column:'name',order:'asc'}});if(error)throw error;return data||[]}
 async function phLoad(lid){if(PH[lid]&&PH[lid].loading)return;PH[lid]=Object.assign(PH[lid]||{},{loading:true});
  try{const top=await phList(phRoot(lid));const att=[];
@@ -452,17 +455,17 @@ async function phPut(lid,n,img,grey,nm){const name=nm+(grey?'-bw':'')+'.jpg';con
  const big=await toJpeg(img,1600,grey),sm=await toJpeg(img,360,grey);
  let r=await SBX.storage.from(PHB).upload(base+name,big,{contentType:'image/jpeg',upsert:false});if(r.error)throw r.error;
  r=await SBX.storage.from(PHB).upload(base+'t/'+name,sm,{contentType:'image/jpeg',upsert:false});if(r.error)throw r.error}
-async function phUpload(lid,n,files){const c=PH[lid];if(n==='new')n=(c.att.length?Math.max(...c.att.map(a=>a.n)):0)+1;else n=+n;
- let left=PHMAX-phCount(lid),done=0,skipped=0,fail=0;const bw=S.phbw!==0;const tot=files.length;
+async function phUpload(lid,n,files){const c=PH[lid];if(n==='new'){n=(c.att.length?Math.max(...c.att.map(a=>a.n)):0)+1;const o=S.ck&&S.ck[lid];if(o){delete o[n];if(o.d){o[n]=o.d;delete o.d}save()}}else n=+n;
+ let left=phMax(lid)-phCount(lid),done=0,skipped=0,fail=0;const bw=S.phbw!==0;const tot=files.length;
  for(const f of files){if(left<=0){skipped++;continue}
   c.busy='Завантажую фото '+(done+1)+' з '+tot+'…';phPaint(lid);
   try{const img=await loadImg(f),nm=now()+'-'+Math.random().toString(36).slice(2,8);await phPut(lid,n,img,false,nm);left--;if(bw&&left>0){await phPut(lid,n,img,true,nm);left--}}catch(e){fail++}
   done++}
  c.busy=null;delete PH[lid].loading;await phLoad(lid);
- toast(fail?'Не вдалося завантажити '+fail+' фото':skipped?'Додано не все: ліміт '+PHMAX+' фото':'Фото додано до спроби '+n)}
+ toast(fail?'Не вдалося завантажити '+fail+' фото':skipped?'Додано не все: ліміт '+phMax(lid)+' фото':'Фото додано')}
 function phFile(lid,path){const c=PH[lid];if(!c||!c.att)return null;for(const a of c.att)for(const f of a.files)if(f.path===path)return{a,f};return null}
 async function phViewer(lid,path){const x=phFile(lid,path);if(!x)return;const {a,f}=x;
- const d=overlay('<div class="grab"></div><h2>Спроба '+a.n+(f.bw?' · ЧБ':'')+'</h2><div class="phbig"><p class="note">Завантажую…</p></div><div class="phact">'+
+ const d=overlay('<div class="grab"></div><h2>'+esc(attLabel(lid,a))+(f.bw?' · ЧБ':'')+'</h2><div class="phbig"><p class="note">Завантажую…</p></div><div class="phact">'+
   (!f.bw&&!a.files.some(g=>g.name===f.name.replace(/\.jpg$/,'-bw.jpg'))?'<button class="btn g s" data-a="phbwmake" data-v="'+lid+'" data-p="'+esc(path)+'">Зробити чорно-білу копію</button>':'')+
   '<a class="btn g s" id="phdl" href="#" download>Зберегти на пристрій</a><button class="btn g s" data-a="phdel" data-v="'+lid+'" data-p="'+esc(path)+'">Видалити фото</button><button class="btn" data-a="ovclose">Закрити</button></div>');
  const {data}=await SBX.storage.from(PHB).createSignedUrl(path,3600);const box=d.querySelector('.phbig');
@@ -471,7 +474,7 @@ async function phViewer(lid,path){const x=phFile(lid,path);if(!x)return;const {a
 async function phDelete(lid,path){if(!confirm('Видалити це фото назавжди?'))return;const x=phFile(lid,path);if(!x)return;
  const {error}=await SBX.storage.from(PHB).remove([path,x.f.tpath]);if(error){toast('Не вдалося видалити фото');return}
  closeOv();delete PH[lid].loading;await phLoad(lid);toast('Фото видалено')}
-async function phMakeBw(lid,path,btn){const x=phFile(lid,path);if(!x||phCount(lid)>=PHMAX){toast('Досягнуто ліміту '+PHMAX+' фото');return}btn.disabled=true;btn.textContent='Роблю копію…';
+async function phMakeBw(lid,path,btn){const x=phFile(lid,path);if(!x||phCount(lid)>=phMax(lid)){toast('Досягнуто ліміту '+phMax(lid)+' фото');return}btn.disabled=true;btn.textContent='Роблю копію…';
  try{const {data,error}=await SBX.storage.from(PHB).download(path);if(error)throw error;const img=await loadImg(data);
   const name=x.f.name.replace(/\.jpg$/,'-bw.jpg'),base=phRoot(lid)+'/'+x.a.n+'/';
   const big=await toJpeg(img,1600,true),sm=await toJpeg(img,360,true);
@@ -479,14 +482,84 @@ async function phMakeBw(lid,path,btn){const x=phFile(lid,path);if(!x||phCount(li
   closeOv();delete PH[lid].loading;await phLoad(lid);toast('Чорно-білу копію додано')}catch(e){btn.disabled=false;btn.textContent='Не вдалося. Спробувати ще раз'}}
 async function phPrepShare(lid,n,btn){const c=PH[lid];const a=c&&c.att&&c.att.find(x=>x.n===n);if(!a)return;btn.disabled=true;btn.textContent='Готую фото…';
  try{const files=[];for(const f of a.files.slice(0,10)){const {data,error}=await SBX.storage.from(PHB).download(f.path);if(error)throw error;files.push(new File([data],'sproba-'+n+'-'+(files.length+1)+(f.bw?'-chb':'')+'.jpg',{type:'image/jpeg'}))}
-  phShare={files,text:exText(LS[lid])};
-  overlay('<div class="grab"></div><h2>Спроба '+n+' готова</h2><p style="margin:8px 0 6px">Буде надіслано '+files.length+' фото і текст завдання. У меню вибери ChatGPT, Claude чи Gemini.</p>'+(a.files.length>10?'<p class="note">Надсилаю перші 10 фото спроби.</p>':'')+'<p class="note">Якщо застосунок не підхопить текст, натисни «Скопіювати завдання» і встав його вручну.</p><div class="phact"><button class="btn" data-a="phshare">'+I.share+'Надіслати</button><button class="btn g s" data-a="excopy" data-v="'+lid+'">Скопіювати завдання</button><button class="btn g s" data-a="ovclose">Скасувати</button></div>')}
+  phShare={files,text:shareText(lid)};
+  overlay('<div class="grab"></div><h2>'+esc(attLabel(lid,a))+': готово</h2><p style="margin:8px 0 6px">Буде надіслано '+files.length+' фото і текст завдання. У меню вибери ChatGPT, Claude чи Gemini.</p>'+(a.files.length>10?'<p class="note">Надсилаю перші 10 фото спроби.</p>':'')+'<p class="note">Якщо застосунок не підхопить текст, натисни «Скопіювати завдання» і встав його вручну.</p><div class="phact"><button class="btn" data-a="phshare">'+I.share+'Надіслати</button><button class="btn g s" data-a="excopy" data-v="'+lid+'">Скопіювати завдання</button><button class="btn g s" data-a="ovclose">Скасувати</button></div>')}
  catch(e){toast('Не вдалося підготувати фото')}
  btn.disabled=false;btn.innerHTML=I.share+'Надіслати спробу в ШІ-чат'}
 function phDoShare(){if(!phShare)return;const d={files:phShare.files,text:phShare.text};
  const go=x=>navigator.share(x).then(()=>closeOv(),e=>{if(e&&e.name!=='AbortError')toast('Не вдалося поділитися')});
  if(navigator.canShare&&!navigator.canShare({files:d.files})){go({text:d.text});return}
  go(d)}
+
+// ---------- повтор вправ на папері, галочки в спробі, етюд дня ----------
+const EXGAP=[14,21,35];
+const exDue=L=>{const p=S.px[L.id];return !!(p&&p.at)&&now()-p.at>=EXGAP[Math.min(p.n||1,3)-1]*864e5};
+const exAgo=L=>{const p=S.px[L.id];return p&&p.at?Math.floor((now()-p.at)/864e5):0};
+const ckTarget=lid=>{const c=PH[lid];return c&&c.att&&c.att.length?String(Math.max(...c.att.map(a=>a.n))):'d'};
+const ckGet=lid=>((S.ck||{})[lid]||{})[ckTarget(lid)]||[];
+const ckLabel=lid=>{const t=ckTarget(lid);return t==='d'?'(збережеться з наступною спробою)':'(для спроби '+t+')'};
+function ckSet(lid,i,on){if(!S.ck)S.ck={};const o=S.ck[lid]=S.ck[lid]||{},t=ckTarget(lid);let a=(o[t]||[]).filter(x=>x!==i);if(on)a.push(i);a.sort((x,y)=>x-y);if(a.length)o[t]=a;else delete o[t];save();
+ const b=document.getElementById('phbox-'+lid);if(b&&t!=='d')phPaint(lid)}
+function ckPaint(lid){const l=document.getElementById('cklab-'+lid);if(l)l.textContent=ckLabel(lid);const on=ckGet(lid);document.querySelectorAll('input[data-ck="'+lid+'"]').forEach(x=>{x.checked=on.includes(+x.dataset.i)})}
+const DAILY=[
+ ['Чашка за три тони','Постав чашку біля вікна. Прищурся й намалюй її лише трьома тонами: світле, середнє, темне. Без ліній, тільки плями.'],
+ ['Вид з вікна в мініатюрі','Рамка 6×9 см. Чотири великі плями: небо, далекий план, середній, близький. Жодних деталей.'],
+ ['Лише тінь','Будь-який предмет на столі під лампою. Намалюй тільки його власну й падаючу тінь, а сам предмет залиш папером.'],
+ ['Один фрукт','Яблуко чи апельсин. Спершу світла пляма, потім тінь, потім рефлекс від столу. Не більше 10 хвилин.'],
+ ['Три сірі','Змішай три різні сірі: теплий, холодний і нейтральний. Поклади їх поруч і підпиши, з чого кожен.'],
+ ['Небо просто зараз','Подивися у вікно й передай колір неба трьома мазками: вгорі, посередині й біля обрію.'],
+ ['Краї на складці','Зім’ятий рушник чи тканина. Знайди один жорсткий і два м’які краї й передай лише їх.'],
+ ['Три кадри','Один мотив, три крихітні ескізи з різним кадруванням. Обери найкращий і подумай чому.'],
+ ['Копія за 10 хвилин','Будь-яка картина з тренажера. Скопіюй лише великі маси, без деталей.'],
+ ['Силует','Предмет проти світла. Намалюй тільки силует однією плямою так, щоб його впізнавали.'],
+ ['Тепле й холодне','Один предмет: світло тепле, тінь холодна. Або навпаки, якщо лампа холодна.'],
+ ['Ключ дня','Обери ключ: світлий, середній або темний. Зроби з пам’яті маленький пейзаж лише в ньому.'],
+ ['Мазок за формою','Яйце чи м’ячик. Клади мазки так, щоб вони йшли по формі, а не навмання.'],
+ ['Одна гармонія','Два сусідні кольори на колі й один протилежний акцент. Абстрактна мініатюра.'],
+ ['Відносність тону','Ту саму сіру пляму поклади на світле, середнє й темне тло. Порівняй, як вона змінюється.'],
+ ['Кут столу','Кут столу чи книжки. Знайди лінію горизонту й намалюй предмет як коробку в перспективі.'],
+ ['Повітря','Три смуги пагорбів: кожна наступна світліша й холодніша за попередню.'],
+ ['Три фактури','Три квадратики: гладке, шорстке, пухнасте. Лише мазком та інструментом.'],
+ ['Жест людини','Люди з фото чи з вікна. По 2 хвилини на фігуру, п’ять фігур.'],
+ ['Найтемніше й найсвітліше','Знайди в кімнаті найтемнішу й найсвітлішу точки й побудуй маленький етюд навколо них.'],
+ ['Колір у тіні','Біла річ у тіні. Подивися, якого вона кольору насправді, і намалюй саме його.'],
+ ['Ритм','Ряд схожих предметів: банки, книжки, чашки. Повтори їх, але зроби кожен трохи інакшим.'],
+ ['П’ять мазків','Будь-який мотив, лише п’ять мазків. Не більше.'],
+ ['Блиск','Ложка чи склянка. Шукай найсвітліший відблиск і найтемніший край поруч із ним.'],
+ ['Монохром','Один колір і папір або білила. Будь-який предмет у трьох тонах цього кольору.'],
+ ['Врятувати помилку','Навмисно постав пляму не на місці й за 5 хвилин вбудуй її в малюнок.'],
+ ['Бокове світло','Один предмет при боковому світлі. Чітко відділи світло від тіні межею.'],
+ ['Колір з пам’яті','Згадай учорашнє небо чи вулицю й змішай саме той колір.'],
+ ['Нотан з фото','Будь-яке фото в телефоні. Два тони: що буде папером, а що темним.'],
+ ['Вільний етюд','Намалюй те, що зараз перед тобою, але встигни за 10 хвилин.']];
+const today=()=>fmt(new Date());
+const dayNum=()=>+today().replace(/-/g,'');
+const dailyIdx=()=>{const d=new Date();return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)%DAILY.length};
+const dailyDone=()=>!!(S.dd&&S.dd[today()]);
+const dailyStreak=()=>{const set=S.dd||{},d=new Date();if(!set[fmt(d)])d.setDate(d.getDate()-1);let n=0;while(set[fmt(d)]){n++;d.setDate(d.getDate()-1)}return n};
+function dailyText(){const [h,t]=DAILY[dailyIdx()];return 'Етюд дня (10 хвилин): «'+h+'»\n\n'+t+'\n\nПрохання: я додаю фото етюду, кольорове і чорно-біле. Оціни, що вдалося, і дай одну пораду на завтра. На чорно-білому фото перевір, чи читаються світлі, середні й темні маси.'}
+const shareText=lid=>lid==='daily'?dailyText():exText(LS[lid]);
+function dailyCard(){const [h]=DAILY[dailyIdx()],dn=dailyDone(),st=dailyStreak();
+ return '<button class="daily'+(dn?' dn':'')+'" data-a="tab" data-v="daily"><span class="lbl">Етюд дня · 10 хв'+(st?' · '+st+' '+plural(st,'день','дні','днів')+' поспіль':'')+'</span><b>'+esc(h)+'</b><small>'+(dn?'Сьогодні зроблено. Можна додати фото.':'Коротке завдання, щоб малювати щодня')+'</small></button>'}
+function dailyView(){const [h,t]=DAILY[dailyIdx()],dn=dailyDone(),st=dailyStreak();
+ let h2='<button class="back" data-a="tab" data-v="home">'+I.back+'Головна</button><div style="margin-top:14px"><span class="tag">Етюд дня · 10 хв</span></div><h2 style="margin-bottom:10px">'+esc(h)+'</h2><button class="cpy" data-a="excopy" data-v="daily">'+I.copy+'<span>Скопіювати завдання</span></button><div class="tx">'+rich(t)+'</div>';
+ h2+='<p class="note">Медіум будь-який. Завтра буде нове завдання.'+(st?' Етюдів поспіль: '+st+'.':'')+'</p>';
+ h2+='<button class="btn" data-a="ddone"'+(dn?' disabled':'')+'>'+(dn?'Сьогодні зроблено':'Зроблено')+'</button>';
+ h2+=aiBox('daily');
+ h2+='<h3 class="phh">'+I.cam+'Фото етюдів</h3><div class="phbox" id="phbox-daily">'+phBlock('daily')+'</div>';
+ return h2+tabs()}
+function dailyDoneNow(){if(!S.dd)S.dd={};const d=today();if(S.dd[d])return;S.dd[d]=1;const ks=Object.keys(S.dd).sort();while(ks.length>400)delete S.dd[ks.shift()];
+ if(!S.days.includes(d)){S.days.push(d);if(S.days.length>400)S.days.shift()}
+ S.log.unshift({ts:now(),k:'daily',s:null,lid:null,t:'Етюд дня: '+DAILY[dailyIdx()][0],n:0,ok:0,xp:0});if(S.log.length>200)S.log.length=200;
+ save();render();toast('Етюд дня зараховано')}
+const attLabel=(lid,a)=>lid==='daily'?new Date(+String(a.n).slice(0,4),+String(a.n).slice(4,6)-1,+String(a.n).slice(6,8)).toLocaleDateString((window.__lang==='ru'?'ru-RU':'uk-UA'),{day:'numeric',month:'long'}):'Спроба '+a.n;
+const PHBA={};
+function baBlock(lid,c){if(!c.att||c.att.length<2)return '';const bw=!!PHBA[lid],a0=c.att[0],a1=c.att[c.att.length-1];
+ const pf=a=>a.files.find(f=>f.bw===bw)||a.files[0];
+ const fig=(a,lab)=>{const f=pf(a);return '<figure><button class="thb" data-a="phview" data-v="'+lid+'" data-p="'+esc(f.path)+'" aria-label="Відкрити фото">'+(f.turl?'<img src="'+esc(f.turl)+'" alt="">':'')+'</button><figcaption><b>'+lab+'</b> '+esc(attLabel(lid,a))+'</figcaption></figure>'};
+ return '<div class="ba"><div class="bah"><b>До і після</b><button class="lnk" data-a="phba" data-v="'+lid+'">'+(bw?'Показати кольорові':'Показати чорно-білі')+'</button></div><div class="bag">'+fig(a0,'До:')+fig(a1,'Після:')+'</div></div>'}
+function attCk(lid,a){if(lid==='daily')return '';const L=LS[lid],ch=L&&L.ex&&L.ex.check;if(!ch)return '';const ck=((S.ck||{})[lid]||{})[a.n];if(!ck||!ck.length)return '';
+ return '<p class="note atck">Перевір себе: '+ck.length+' з '+ch.length+'</p><ul class="atckl">'+ck.filter(i=>ch[i]).map(i=>'<li>'+inl(ch[i])+'</li>').join('')+'</ul>'}
 
 // ---------- події ----------
 document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');
@@ -522,7 +595,9 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');
  else if(a==='exopen'){startLesson(v,'ex')}
  else if(a==='note')openNote(v);
  else if(a==='ovclose'){if(e.target===t||!t.classList.contains('sheetbg'))closeOv()}
- else if(a==='excopy')copyText(exText(LS[v]));
+ else if(a==='excopy')copyText(shareText(v));
+ else if(a==='ddone')dailyDoneNow();
+ else if(a==='phba'){PHBA[v]=!PHBA[v];phPaint(v)}
  else if(a==='phadd')phPick(v,t.dataset.n);
  else if(a==='phview')phViewer(v,t.dataset.p);
  else if(a==='phdel')phDelete(v,t.dataset.p);
@@ -531,6 +606,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');
  else if(a==='phshare')phDoShare();
  else if(a==='phbwopt'){S.phbw=S.phbw===0?1:0;save();phPaint(v)}
 });
+document.addEventListener('change',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.ck)ckSet(t.dataset.ck,+t.dataset.i,t.checked)});
 document.addEventListener('keydown',e=>{const p=e.target.closest&&e.target.closest('.pic');if(p&&(e.key==='Enter'||e.key===' ')){e.preventDefault();flipPic(p)}});
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.note){noteInput(t.dataset.note,t.value);return}if(t.dataset.a!=='pk'||!sess||sess.fb)return;sess.u[+t.dataset.v]=+t.value;const u=sess.u;
  document.getElementById('mine').style.background=G.hsl(u[0],u[1],u[2]);
@@ -542,7 +618,7 @@ if(stickPasses())local();
 // після оновлення сторінки повертаємо відкриту вкладку
 const hot=window.claude&&window.claude.hot;
 if(hot&&hot.snapshot)hot.snapshot(()=>({view:view==='sess'||view==='done'?'home':view,subj}));
-const boot=d=>{if(d&&d.view&&['home','map','book','stats','log','subj'].includes(d.view))view=d.view;if(d&&d.subj&&SB(d.subj))subj=d.subj;render();connect()};
+const boot=d=>{if(d&&d.view&&['home','map','book','stats','log','subj','daily'].includes(d.view))view=d.view;if(d&&d.subj&&SB(d.subj))subj=d.subj;render();connect()};
 if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data||{});
 window.__pt={S:()=>S,Q,LS,LBY,ALL,PLAN,grade,valA,ordAnswer,startLesson,startMode,check,next,get sess(){return sess},set u(x){sess.u=x},render,exDone,lpassed,lopen};
 }
