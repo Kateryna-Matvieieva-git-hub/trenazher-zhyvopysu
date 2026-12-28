@@ -575,7 +575,7 @@ async function phEditor(lid,path){const x=phFile(lid,path);if(!x)return;
  try{const {data,error}=await SBX.storage.from(PHB).download(path);if(error)throw error;const img=await loadImg(data);
   const k=Math.min(1,1000/Math.max(img.naturalWidth,img.naturalHeight));const sm=document.createElement('canvas');sm.width=Math.round(img.naturalWidth*k);sm.height=Math.round(img.naturalHeight*k);sm.getContext('2d').drawImage(img,0,0,sm.width,sm.height);
   ED={lid,path,src:sm,r:0,c:{x:0,y:0,w:1,h:1}};
-  const w=d.querySelector('#edw');w.innerHTML='<canvas id="edc"></canvas><div class="edbox" id="edbox" data-h="m"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div>';
+  const w=d.querySelector('#edw');w.innerHTML='<canvas id="edc"></canvas><div class="edbox" id="edbox" data-h="m" role="group" aria-label="Рамка обрізки"><i data-h="nw" role="button" aria-label="Лівий верхній кут"></i><i data-h="ne" role="button" aria-label="Правий верхній кут"></i><i data-h="sw" role="button" aria-label="Лівий нижній кут"></i><i data-h="se" role="button" aria-label="Правий нижній кут"></i></div>';
   d.querySelector('[data-a="edsave"]').disabled=false;edDraw();edBind(w)}
  catch(e){const w=d.querySelector('#edw');if(w)w.innerHTML='<p class="note">Не вдалося відкрити фото для редагування.</p>'}}
 function edDraw(){if(!ED)return;const cv=document.getElementById('edc'),box=document.getElementById('edbox'),w=document.getElementById('edw');if(!cv)return;
