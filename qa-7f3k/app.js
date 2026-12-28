@@ -433,7 +433,7 @@ function phPaint(lid){const b=document.getElementById('phbox-'+lid);if(b)b.inner
 async function phList(prefix){const {data,error}=await SBX.storage.from(PHB).list(prefix,{limit:1000,sortBy:{column:'name',order:'asc'}});if(error)throw error;return data||[]}
 async function phLoad(lid){if(PH[lid]&&PH[lid].loading)return;PH[lid]=Object.assign(PH[lid]||{},{loading:true});
  try{const top=await phList(phRoot(lid));const att=[];
-  for(const f of top){if(f.id!==null||!/^\d+$/.test(f.name))continue;const n=+f.name;const fs=(await phList(phRoot(lid)+'/'+n)).filter(x=>x.id!==null&&/\.jpg$/.test(x.name));
+  for(const f of top){if(f.id!==null||!/^\d+$/.test(f.name))continue;const n=+f.name;const key=x=>x.name.replace(/-bw\.jpg$/,'.jpg')+(/-bw\.jpg$/.test(x.name)?'1':'0');const fs=(await phList(phRoot(lid)+'/'+n)).filter(x=>x.id!==null&&/\.jpg$/.test(x.name)).sort((a,b)=>key(a)<key(b)?-1:1);
    if(!fs.length)continue;att.push({n,at:Math.min(...fs.map(x=>Date.parse(x.created_at)||now())),files:fs.map(x=>({name:x.name,path:phRoot(lid)+'/'+n+'/'+x.name,tpath:phRoot(lid)+'/'+n+'/t/'+x.name,bw:/-bw\.jpg$/.test(x.name)}))})}
   att.sort((a,b)=>a.n-b.n);
   const tp=att.flatMap(a=>a.files.map(f=>f.tpath));
@@ -448,7 +448,7 @@ function toJpeg(img,max,grey){const r=Math.min(1,max/Math.max(img.naturalWidth||
  const cv=document.createElement('canvas');cv.width=w;cv.height=h;const x=cv.getContext('2d');x.drawImage(img,0,0,w,h);
  if(grey){const d=x.getImageData(0,0,w,h),p=d.data;for(let i=0;i<p.length;i+=4){const y=Math.round(.299*p[i]+.587*p[i+1]+.114*p[i+2]);p[i]=p[i+1]=p[i+2]=y}x.putImageData(d,0,0)}
  return new Promise((ok,bad)=>cv.toBlob(b=>b?ok(b):bad(new Error('blob')),'image/jpeg',max>600?.85:.75))}
-async function phPut(lid,n,img,grey){const name=now()+'-'+Math.random().toString(36).slice(2,8)+(grey?'-bw':'')+'.jpg';const base=phRoot(lid)+'/'+n+'/';
+async function phPut(lid,n,img,grey,nm){const name=nm+(grey?'-bw':'')+'.jpg';const base=phRoot(lid)+'/'+n+'/';
  const big=await toJpeg(img,1600,grey),sm=await toJpeg(img,360,grey);
  let r=await SBX.storage.from(PHB).upload(base+name,big,{contentType:'image/jpeg',upsert:false});if(r.error)throw r.error;
  r=await SBX.storage.from(PHB).upload(base+'t/'+name,sm,{contentType:'image/jpeg',upsert:false});if(r.error)throw r.error}
@@ -456,7 +456,7 @@ async function phUpload(lid,n,files){const c=PH[lid];if(n==='new')n=(c.att.lengt
  let left=PHMAX-phCount(lid),done=0,skipped=0,fail=0;const bw=S.phbw!==0;const tot=files.length;
  for(const f of files){if(left<=0){skipped++;continue}
   c.busy='Завантажую фото '+(done+1)+' з '+tot+'…';phPaint(lid);
-  try{const img=await loadImg(f);await phPut(lid,n,img,false);left--;if(bw&&left>0){await phPut(lid,n,img,true);left--}}catch(e){fail++}
+  try{const img=await loadImg(f),nm=now()+'-'+Math.random().toString(36).slice(2,8);await phPut(lid,n,img,false,nm);left--;if(bw&&left>0){await phPut(lid,n,img,true,nm);left--}}catch(e){fail++}
   done++}
  c.busy=null;delete PH[lid].loading;await phLoad(lid);
  toast(fail?'Не вдалося завантажити '+fail+' фото':skipped?'Додано не все: ліміт '+PHMAX+' фото':'Фото додано до спроби '+n)}
