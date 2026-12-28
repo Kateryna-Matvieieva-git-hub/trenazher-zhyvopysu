@@ -398,6 +398,9 @@ function closeOv(){document.querySelectorAll('.ov').forEach(e=>e.remove());if(sh
 function openNote(lid){const L=LS[lid];const n=noteOf(lid);
  const d=overlay('<div class="grab"></div><span class="tag c" style="--c:'+SB(L.s).c+'">'+esc(SB(L.s).name)+'</span><h2>'+esc(L.t)+'</h2><p class="mut" style="margin:6px 0 10px">Заметка сохраняется в аккаунте и видна в «Конспекте».</p><textarea class="nta" data-note="'+lid+'" rows="8" placeholder="Что важно запомнить, что получилось, что попробовать в следующий раз">'+esc(n?n.t:'')+'</textarea><button class="btn" style="margin-top:12px" data-a="ovclose">Готово</button>');
  const ta=d.querySelector('textarea');setTimeout(()=>ta.focus(),50)}
+function openTheory(lid){const L=LS[lid];if(!L)return;let h='<div class="grab"></div><span class="tag c" style="--c:'+SB(L.s).c+'">'+esc(SB(L.s).name)+'</span><h2>'+esc(L.t)+'</h2><p class="mut" style="margin:6px 0 10px">'+esc(L.d)+'</p>';
+ for(const id of L.cards){const q=Q[id];if(q.k==='idea'||q.k==='ex'||q.k==='ref')h+='<div class="bkc">'+cardHtml(q)+'</div>'}
+ h+='<button class="btn" style="margin-top:12px" data-a="ovclose">Закрити</button>';overlay(h)}
 function toast(t){let e=document.getElementById('toast');if(!e){e=document.createElement('div');e.id='toast';e.className='toast';e.setAttribute('role','status');document.body.appendChild(e)}e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2200)}
 // ---------- копіювання завдання для ШІ ----------
 function exText(L){const e=L.ex;let mid=exMed||S.med;if(!e.tonal&&MB(mid).tonalOnly)mid='wc';const m=MB(mid);
@@ -549,7 +552,7 @@ function dailyView(){const D=DAILY[dailyIdx()],h=D.h,L=LS[D.lid],dn=dailyDone(),
  let h2='<button class="back" data-a="tab" data-v="home">'+I.back+'Главная</button><div style="margin-top:14px"><span class="tag">Этюд дня · 10 мин</span></div><h2 style="margin-bottom:10px">'+esc(h)+'</h2><button class="cpy" data-a="excopy" data-v="daily">'+I.copy+'<span>Скопировать задание</span></button><div class="dgoal"><b>Что должно получиться</b><p>'+esc(D.g)+'</p></div>';
  h2+=dailyFig(D);
  h2+='<p style="font-weight:900;margin:14px 0 0">Шаги</p><ol class="steps tx">'+D.s.map(x=>'<li>'+inl(x)+'</li>').join('')+'</ol>';
- if(L)h2+='<button class="btn g s" data-a="sheet" data-v="'+L.id+'">Теория к заданию: «'+esc(L.t)+'»</button>';
+ if(L)h2+='<button class="btn g s" data-a="dtheory" data-v="'+L.id+'">Теория к заданию: «'+esc(L.t)+'»</button>';
  h2+='<p class="note">Материал любой. Завтра будет новое задание.'+(st?' Этюдов подряд: '+st+'.':'')+'</p>';
  h2+='<button class="btn" data-a="ddone"'+(dn?' disabled':'')+'>'+(dn?'Сегодня сделано':'Сделано')+'</button>';
  h2+=aiBox('daily');
@@ -646,6 +649,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');
  else if(a==='bkopen'){if(bkOpen.has(v))bkOpen.delete(v);else bkOpen.add(v);const y=window.scrollY;render();window.scrollTo(0,y)}
  else if(a==='exopen'){startLesson(v,'ex')}
  else if(a==='note')openNote(v);
+ else if(a==='dtheory')openTheory(v);
  else if(a==='ovclose'){if(Date.now()-edDragAt<400&&t.classList.contains('sheetbg'))return;if(e.target===t||!t.classList.contains('sheetbg')){ED=null;closeOv()}}
  else if(a==='excopy')copyText(shareText(v));
  else if(a==='ddone')dailyDoneNow();
