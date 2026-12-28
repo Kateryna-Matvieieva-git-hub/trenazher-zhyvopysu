@@ -326,7 +326,7 @@ details summary{font-weight:800;cursor:pointer;min-height:28px}
 <script src="swatch.js?v=t3"></script>
 <script>
 var L=new URLSearchParams(location.search).get('l')==='ru'?'ru':'uk';window.__lang=L;window.__uid='u1';window.__email='test@example.com';
-var store=new Map();var SP=new URLSearchParams(location.search);if(SP.get('seed')==='1'){localStorage.setItem('paint-trainer:v1:u1',JSON.stringify({v:1,q:{},xp:{val:10},days:[],log:[],upd:1,lp:{},lpx:{},lt:{val1:1,val2:1,val3:1},sk:{},med:'wc',px:{val3:{n:1,at:Date.now()-20*864e5,m:{wc:1},r:2}},last:'val'}))}
+var store=new Map();var SP=new URLSearchParams(location.search);if(SP.get('seed')==='1'){localStorage.setItem('paint-trainer:v1:u1',JSON.stringify({v:1,q:{},xp:{val:10},days:[],log:[],upd:1,lp:{},lpx:{},lt:{'v1-1':1,'v1-2':1,'v2-1':1},sk:{},med:'wc',px:{'v2-1':{n:1,at:Date.now()-20*864e5,m:{wc:1},r:2}},last:'val'}))}
 
 function q(){var o={select:function(){return o},eq:function(){return o},maybeSingle:async function(){return{data:null,error:null}},upsert:async function(){return{error:null}}};return o}
 window.__sb={from:q,auth:{signOut:async function(){}},storage:{from:function(){return{
