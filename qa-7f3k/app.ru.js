@@ -541,7 +541,7 @@ function dailyFig(D){const L=LS[D.lid];if(!L)return '';
  const c=(L.learn||[])[D.ci];if(!c||!c.svg)return '';return '<div class="dfig"><p class="dcap">Пример из урока «'+esc(L.t)+'»: '+esc(c.h||'')+'</p>'+fig(c.svg)+'</div>'}
 const today=()=>fmt(new Date());
 const dayNum=()=>+today().replace(/-/g,'');
-const dailyIdx=()=>{const d=new Date();return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)%DAILY.length};
+const dailyIdx=()=>{const qd=new URLSearchParams(location.search).get('d');if(qd)return +qd;const d=new Date();return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)%DAILY.length};
 const dailyDone=()=>!!(S.dd&&S.dd[today()]);
 const dailyStreak=()=>{const set=S.dd||{},d=new Date();if(!set[fmt(d)])d.setDate(d.getDate()-1);let n=0;while(set[fmt(d)]){n++;d.setDate(d.getDate()-1)}return n};
 function dailyText(){const d=DAILY[dailyIdx()];return 'Этюд дня (10 минут): «'+d.h+'»\n\nЧто должно получиться: '+d.g+'\n\nШаги:\n'+d.s.map((x,i)=>(i+1)+'. '+x).join('\n')+'\n\nПросьба: я прикладываю фото этюда, цветное и чёрно-белое. Оцени, что получилось, и дай один совет на завтра. На чёрно-белом фото проверь, читаются ли светлые, средние и тёмные массы.'}

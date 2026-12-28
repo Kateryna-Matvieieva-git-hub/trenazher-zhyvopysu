@@ -541,7 +541,7 @@ function dailyFig(D){const L=LS[D.lid];if(!L)return '';
  const c=(L.learn||[])[D.ci];if(!c||!c.svg)return '';return '<div class="dfig"><p class="dcap">Приклад з уроку «'+esc(L.t)+'»: '+esc(c.h||'')+'</p>'+fig(c.svg)+'</div>'}
 const today=()=>fmt(new Date());
 const dayNum=()=>+today().replace(/-/g,'');
-const dailyIdx=()=>{const d=new Date();return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)%DAILY.length};
+const dailyIdx=()=>{const qd=new URLSearchParams(location.search).get('d');if(qd)return +qd;const d=new Date();return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)%DAILY.length};
 const dailyDone=()=>!!(S.dd&&S.dd[today()]);
 const dailyStreak=()=>{const set=S.dd||{},d=new Date();if(!set[fmt(d)])d.setDate(d.getDate()-1);let n=0;while(set[fmt(d)]){n++;d.setDate(d.getDate()-1)}return n};
 function dailyText(){const d=DAILY[dailyIdx()];return 'Етюд дня (10 хвилин): «'+d.h+'»\n\nЩо має вийти: '+d.g+'\n\nКроки:\n'+d.s.map((x,i)=>(i+1)+'. '+x).join('\n')+'\n\nПрохання: я додаю фото етюду, кольорове і чорно-біле. Оціни, що вдалося, і дай одну пораду на завтра. На чорно-білому фото перевір, чи читаються світлі, середні й темні маси.'}
