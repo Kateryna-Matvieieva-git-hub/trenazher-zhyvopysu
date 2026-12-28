@@ -467,7 +467,7 @@ function phFile(lid,path){const c=PH[lid];if(!c||!c.att)return null;for(const a 
 async function phViewer(lid,path){const x=phFile(lid,path);if(!x)return;const {a,f}=x;
  const d=overlay('<div class="grab"></div><h2>'+esc(attLabel(lid,a))+(f.bw?' · ЧБ':'')+'</h2><div class="phbig"><p class="note">Загружаю…</p></div><div class="phact">'+
   (!f.bw&&!a.files.some(g=>g.name===f.name.replace(/\.jpg$/,'-bw.jpg'))?'<button class="btn g s" data-a="phbwmake" data-v="'+lid+'" data-p="'+esc(path)+'">Сделать чёрно-белую копию</button>':'')+
-  '<a class="btn g s" id="phdl" href="#" download>Сохранить на устройство</a><button class="btn g s" data-a="phdel" data-v="'+lid+'" data-p="'+esc(path)+'">Удалить фото</button><button class="btn" data-a="ovclose">Закрыть</button></div>');
+  '<button class="btn g s" data-a="phedit" data-v="'+lid+'" data-p="'+esc(path)+'">Повернуть или обрезать</button><a class="btn g s" id="phdl" href="#" download>Сохранить на устройство</a><button class="btn g s" data-a="phdel" data-v="'+lid+'" data-p="'+esc(path)+'">Удалить фото</button><button class="btn" data-a="ovclose">Закрыть</button></div>');
  const {data}=await SBX.storage.from(PHB).createSignedUrl(path,3600);const box=d.querySelector('.phbig');
  if(data&&data.signedUrl){box.innerHTML='<img src="'+esc(data.signedUrl)+'" alt="Фото попытки '+a.n+'">';const dl=await SBX.storage.from(PHB).createSignedUrl(path,3600,{download:'sproba-'+a.n+(f.bw?'-chb':'')+'.jpg'});const l=d.querySelector('#phdl');if(l&&dl.data)l.href=dl.data.signedUrl}
  else box.innerHTML='<p class="note">Не удалось открыть фото.</p>'}
@@ -561,6 +561,51 @@ function baBlock(lid,c){if(!c.att||c.att.length<2)return '';const bw=!!PHBA[lid]
 function attCk(lid,a){if(lid==='daily')return '';const L=LS[lid],ch=L&&L.ex&&L.ex.check;if(!ch)return '';const ck=((S.ck||{})[lid]||{})[a.n];if(!ck||!ck.length)return '';
  return '<p class="note atck">Проверь себя: '+ck.length+' из '+ch.length+'</p><ul class="atckl">'+ck.filter(i=>ch[i]).map(i=>'<li>'+inl(ch[i])+'</li>').join('')+'</ul>'}
 
+// ---------- редактор фото: поворот і обрізка (ЧБ-двійник змінюється так само) ----------
+let ED=null,edDragAt=0;
+function edCanvas(img,r,c){const W0=img.naturalWidth||img.width,H0=img.naturalHeight||img.height,RW=r%2?H0:W0,RH=r%2?W0:H0;
+ const rot=document.createElement('canvas');rot.width=RW;rot.height=RH;const x=rot.getContext('2d');x.translate(RW/2,RH/2);x.rotate(r*Math.PI/2);x.drawImage(img,-W0/2,-H0/2,W0,H0);
+ if(!c||(c.x<=0&&c.y<=0&&c.w>=1&&c.h>=1))return rot;
+ const sx=Math.round(c.x*RW),sy=Math.round(c.y*RH),sw=Math.max(1,Math.round(c.w*RW)),sh=Math.max(1,Math.round(c.h*RH));
+ const out=document.createElement('canvas');out.width=sw;out.height=sh;out.getContext('2d').drawImage(rot,sx,sy,sw,sh,0,0,sw,sh);return out}
+async function phEditor(lid,path){const x=phFile(lid,path);if(!x)return;
+ const d=overlay('<div class="grab"></div><h2>Повернуть или обрезать</h2><p class="mut" style="margin:6px 0 4px">Потяни рамку или её жёлтые углы. Чёрно-белый двойник изменится так же.</p><div class="edwrap"><div class="edw" id="edw"><p class="note">Загружаю…</p></div></div>'+
+  '<div class="edtools"><button class="btn g s" data-a="edrot" data-v="l">↺ Влево</button><button class="btn g s" data-a="edrot" data-v="r">↻ Вправо</button><button class="btn g s" data-a="edreset">Без обрезки</button></div>'+
+  '<div class="phact"><button class="btn" data-a="edsave" disabled>Сохранить</button><button class="btn g s" data-a="ovclose">Отмена</button></div>');
+ try{const {data,error}=await SBX.storage.from(PHB).download(path);if(error)throw error;const img=await loadImg(data);
+  const k=Math.min(1,1000/Math.max(img.naturalWidth,img.naturalHeight));const sm=document.createElement('canvas');sm.width=Math.round(img.naturalWidth*k);sm.height=Math.round(img.naturalHeight*k);sm.getContext('2d').drawImage(img,0,0,sm.width,sm.height);
+  ED={lid,path,src:sm,r:0,c:{x:0,y:0,w:1,h:1}};
+  const w=d.querySelector('#edw');w.innerHTML='<canvas id="edc"></canvas><div class="edbox" id="edbox" data-h="m" role="group" aria-label="Рамка обрезки"><i data-h="nw" role="button" aria-label="Левый верхний угол"></i><i data-h="ne" role="button" aria-label="Правый верхний угол"></i><i data-h="sw" role="button" aria-label="Левый нижний угол"></i><i data-h="se" role="button" aria-label="Правый нижний угол"></i></div>';
+  d.querySelector('[data-a="edsave"]').disabled=false;edDraw();edBind(w)}
+ catch(e){const w=d.querySelector('#edw');if(w)w.innerHTML='<p class="note">Не удалось открыть фото для редактирования.</p>'}}
+function edDraw(){if(!ED)return;const cv=document.getElementById('edc'),box=document.getElementById('edbox'),w=document.getElementById('edw');if(!cv)return;
+ const rot=edCanvas(ED.src,ED.r,null);const maxW=Math.min(w.parentNode.clientWidth||320,640),maxH=Math.max(220,window.innerHeight*.5);
+ const k=Math.min(maxW/rot.width,maxH/rot.height);cv.width=Math.round(rot.width*k);cv.height=Math.round(rot.height*k);cv.getContext('2d').drawImage(rot,0,0,cv.width,cv.height);
+ ED.W=cv.width;ED.H=cv.height;const c=ED.c;box.style.left=c.x*ED.W+'px';box.style.top=c.y*ED.H+'px';box.style.width=c.w*ED.W+'px';box.style.height=c.h*ED.H+'px'}
+function edBox(){if(!ED)return;const box=document.getElementById('edbox'),c=ED.c;if(!box)return;box.style.left=c.x*ED.W+'px';box.style.top=c.y*ED.H+'px';box.style.width=c.w*ED.W+'px';box.style.height=c.h*ED.H+'px'}
+function edBind(w){let drag=null;const MIN=.08,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+ w.addEventListener('pointerdown',e=>{const h=e.target.closest('[data-h]');if(!h||!ED)return;e.preventDefault();drag={h:h.dataset.h,x:e.clientX,y:e.clientY,c:Object.assign({},ED.c)};try{w.setPointerCapture(e.pointerId)}catch(_){}});
+ w.addEventListener('pointermove',e=>{if(!drag||!ED)return;e.preventDefault();const dx=(e.clientX-drag.x)/ED.W,dy=(e.clientY-drag.y)/ED.H,o=drag.c;let {x,y,w:cw,h:ch}=o;
+  if(drag.h==='m'){x=cl(o.x+dx,0,1-o.w);y=cl(o.y+dy,0,1-o.h)}
+  else{let L=o.x,T=o.y,R=o.x+o.w,B=o.y+o.h;if(drag.h.includes('w'))L=cl(L+dx,0,R-MIN);if(drag.h.includes('e'))R=cl(R+dx,L+MIN,1);if(drag.h.includes('n'))T=cl(T+dy,0,B-MIN);if(drag.h.includes('s'))B=cl(B+dy,T+MIN,1);x=L;y=T;cw=R-L;ch=B-T}
+  ED.c={x,y,w:cw,h:ch};edBox()});
+ const end=()=>{if(drag)edDragAt=Date.now();drag=null};w.addEventListener('pointerup',end);w.addEventListener('pointercancel',end)}
+function edRot(dir){if(!ED)return;const c=ED.c;if(dir==='r'){ED.r=(ED.r+1)%4;ED.c={x:1-c.y-c.h,y:c.x,w:c.h,h:c.w}}else{ED.r=(ED.r+3)%4;ED.c={x:c.y,y:1-c.x-c.w,w:c.h,h:c.w}}edDraw()}
+async function edSave(btn){if(!ED)return;const {lid,path,r,c}=ED,x=phFile(lid,path);if(!x)return;
+ if(r===0&&c.x<=0&&c.y<=0&&c.w>=1&&c.h>=1){closeOv();return}
+ btn.disabled=true;btn.textContent='Сохраняю…';
+ try{const a=x.a,base0=x.f.name.replace(/(-bw)?\.jpg$/,''),colN=base0+'.jpg',bwN=base0+'-bw.jpg';
+  const col=a.files.find(f=>f.name===colN),bw=a.files.find(f=>f.name===bwN);
+  const src=col||bw;const {data,error}=await SBX.storage.from(PHB).download(src.path);if(error)throw error;const img=await loadImg(data);
+  const ed=edCanvas(img,r,c),nb=base0.split('-')[0]+'-'+Math.random().toString(36).slice(2,8),dir=phRoot(lid)+'/'+a.n+'/';
+  const put=async(name,grey)=>{const big=await toJpeg(ed,1600,grey),sm=await toJpeg(ed,360,grey);let q=await SBX.storage.from(PHB).upload(dir+name,big,{contentType:'image/jpeg'});if(q.error)throw q.error;q=await SBX.storage.from(PHB).upload(dir+'t/'+name,sm,{contentType:'image/jpeg'});if(q.error)throw q.error};
+  if(col)await put(nb+'.jpg',false);
+  if(bw||!col)await put(nb+'-bw.jpg',true);
+  const old=[];[col,bw].forEach(f=>{if(f)old.push(f.path,f.tpath)});
+  const rm=await SBX.storage.from(PHB).remove(old);if(rm.error)toast('Новое фото сохранено, но старое не удалось убрать');
+  ED=null;closeOv();delete PH[lid].loading;await phLoad(lid);toast(col&&bw?'Фото и его чёрно-белый двойник изменены':'Фото изменено')}
+ catch(e){btn.disabled=false;btn.textContent='Не удалось. Попробовать ещё раз'}}
+
 // ---------- події ----------
 document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');
  const hs=e.target.closest('.hs');if(hs&&view==='sess'&&sess&&!sess.fb&&e.target.closest('[data-spot]')){sess.u=hs.getAttribute('data-k');render();return}
@@ -594,9 +639,13 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');
  else if(a==='bkopen'){if(bkOpen.has(v))bkOpen.delete(v);else bkOpen.add(v);const y=window.scrollY;render();window.scrollTo(0,y)}
  else if(a==='exopen'){startLesson(v,'ex')}
  else if(a==='note')openNote(v);
- else if(a==='ovclose'){if(e.target===t||!t.classList.contains('sheetbg'))closeOv()}
+ else if(a==='ovclose'){if(Date.now()-edDragAt<400&&t.classList.contains('sheetbg'))return;if(e.target===t||!t.classList.contains('sheetbg')){ED=null;closeOv()}}
  else if(a==='excopy')copyText(shareText(v));
  else if(a==='ddone')dailyDoneNow();
+ else if(a==='phedit')phEditor(v,t.dataset.p);
+ else if(a==='edrot')edRot(v);
+ else if(a==='edreset'){if(ED){ED.c={x:0,y:0,w:1,h:1};edBox()}}
+ else if(a==='edsave')edSave(t);
  else if(a==='phba'){PHBA[v]=!PHBA[v];phPaint(v)}
  else if(a==='phadd')phPick(v,t.dataset.n);
  else if(a==='phview')phViewer(v,t.dataset.p);
